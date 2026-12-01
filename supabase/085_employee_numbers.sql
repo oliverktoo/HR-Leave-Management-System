@@ -14,8 +14,14 @@
 --    whatever version of create_user_admin is live.
 -- 4. Back-fill: existing EMP + digits numbers become FKF + the same digits
 --    (e.g. EMP769960 → FKF769960), or a fresh FKF number if that one is taken.
+-- 5. Staff-card lookup: a number change now removes the card under the old
+--    number (it used to linger and still verify).
 -- Safe to re-run.
 -- ─────────────────────────────────────────────────────────────────────────────
+
+-- Old card rows left behind by earlier renames (no profile has that number any more)
+DELETE FROM public.staff_card_lookup c
+WHERE NOT EXISTS (SELECT 1 FROM public.users_profile p WHERE p.employee_id = c.employee_id);
 
 -- A free FKF number: the preferred one if unused, else a random 6-digit one
 CREATE OR REPLACE FUNCTION public.next_free_fkf_number(p_preferred text DEFAULT NULL)
@@ -31,6 +37,45 @@ BEGIN
     v := 'FKF' || lpad((floor(random() * 1000000))::int::text, 6, '0');
   END LOOP;
   RETURN v;
+END;
+$$;
+
+-- Staff-card lookup (069) is kept in step by a trigger on users_profile. On a
+-- number change it inserted a card under the NEW number but left the OLD one,
+-- so an old card number kept verifying. Now the old card is removed.
+CREATE OR REPLACE FUNCTION public.sync_staff_card_lookup()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+  IF TG_OP = 'DELETE' THEN
+    DELETE FROM staff_card_lookup WHERE employee_id = OLD.employee_id;
+    RETURN OLD;
+  END IF;
+
+  IF TG_OP = 'UPDATE' AND OLD.employee_id IS DISTINCT FROM NEW.employee_id THEN
+    DELETE FROM staff_card_lookup WHERE employee_id = OLD.employee_id;
+  END IF;
+
+  INSERT INTO staff_card_lookup (
+    employee_id, first_name, last_name, role, job_title,
+    profile_photo_url, is_active, updated_at
+  )
+  SELECT
+    NEW.employee_id, NEW.first_name, NEW.last_name, NEW.role, NEW.job_title,
+    NEW.profile_photo_url, NEW.is_active, NOW()
+  ON CONFLICT (employee_id) DO UPDATE SET
+    first_name        = EXCLUDED.first_name,
+    last_name         = EXCLUDED.last_name,
+    role              = EXCLUDED.role,
+    job_title         = EXCLUDED.job_title,
+    profile_photo_url = EXCLUDED.profile_photo_url,
+    is_active         = EXCLUDED.is_active,
+    updated_at        = NOW();
+
+  RETURN NEW;
 END;
 $$;
 
@@ -61,7 +106,7 @@ BEGIN
       ON tb.table_schema = c.table_schema AND tb.table_name = c.table_name AND tb.table_type = 'BASE TABLE'
     WHERE c.table_schema = 'public' AND c.column_name = 'employee_id'
       AND c.data_type IN ('text', 'character varying')
-      AND c.table_name <> 'users_profile'
+      AND c.table_name NOT IN ('users_profile', 'staff_card_lookup')  -- card: kept by its trigger
   LOOP
     EXECUTE format('UPDATE public.%I SET employee_id = $1 WHERE employee_id = $2', t.table_name)
       USING p_new, p_old;

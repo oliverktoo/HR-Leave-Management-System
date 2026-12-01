@@ -13,7 +13,7 @@ const numberOf = async (id: string) => (await db.query<{ e: string }>(
   `SELECT employee_id e FROM users_profile WHERE id = $1`, [id])).rows[0].e;
 
 beforeAll(async () => {
-  db = await createLeaveDb(['021_ooo_requests.sql', '030_payroll_foundation.sql', 'setup_attendance_system.sql']);
+  db = await createLeaveDb(['021_ooo_requests.sql', '030_payroll_foundation.sql', 'setup_attendance_system.sql', '069_staff_card_lookup.sql']);
   hr = await addUser(db, 'hr_admin');
   emp = await addUser(db, 'employee');
   mayeku = await addUser(db, 'employee');
@@ -34,6 +34,21 @@ describe('back-fill', () => {
     const { rows: ar } = await db.query(`SELECT employee_id FROM attendance_records WHERE user_id = $1`, [mayeku]);
     expect(pl).toEqual([{ employee_id: 'FKF769960' }]);
     expect(ar).toEqual([{ employee_id: 'FKF769960' }]);
+  });
+});
+
+describe('staff card lookup', () => {
+  test('the card moves to the new number; the old number no longer verifies', async () => {
+    const { rows } = await db.query<{ employee_id: string }>(
+      `SELECT employee_id FROM staff_card_lookup WHERE employee_id IN ('EMP769960', 'FKF769960') ORDER BY 1`);
+    expect(rows).toEqual([{ employee_id: 'FKF769960' }]);
+  });
+
+  test('no card is left for a number nobody has', async () => {
+    const { rows } = await db.query(
+      `SELECT employee_id FROM staff_card_lookup c
+        WHERE NOT EXISTS (SELECT 1 FROM users_profile p WHERE p.employee_id = c.employee_id)`);
+    expect(rows).toEqual([]);
   });
 });
 
@@ -76,6 +91,8 @@ describe('set_employee_number', () => {
     expect(await numberOf(mayeku)).toBe('FKF555001');
     const { rows } = await db.query(`SELECT employee_id FROM payroll_lines WHERE user_id = $1`, [mayeku]);
     expect(rows).toEqual([{ employee_id: 'FKF555001' }]);
+    const { rows: cards } = await db.query(`SELECT employee_id FROM staff_card_lookup WHERE employee_id LIKE 'FKF5550%' OR employee_id = 'FKF769960'`);
+    expect(cards).toEqual([{ employee_id: 'FKF555001' }]);
   });
 
   test('the internal rename cannot be called directly', async () => {
