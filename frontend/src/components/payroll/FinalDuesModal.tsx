@@ -3,6 +3,7 @@
 import { errorMessage } from '../../utils/errorMessage';
 import { useEffect, useMemo, useState } from 'react';
 import { supabase } from '../../lib/supabaseClient';
+import { money } from '../../services/money';
 import {
   formatKES,
   getFinalDuesContext,
@@ -39,7 +40,7 @@ export function FinalDuesModal({ line, onSaved, onClose }: Props) {
       if (c.saved) { setF(c.saved); return; }
       const last = c.exit?.last_working_date && c.exit.last_working_date <= c.periodEnd ? c.exit.last_working_date : c.periodEnd;
       const leaveDays = c.leaveDaysRemaining ?? 0;
-      const rate = Math.round(c.monthlyPay / 22);
+      const rate = money(c.monthlyPay / 22);
       const noticeMonths = c.exit && ['termination'].includes(c.exit.exit_type) ? 1 : 0;
       const start = (c.contractStart || c.hireDate || '').slice(0, 7);
       setF({
@@ -137,10 +138,10 @@ export function FinalDuesModal({ line, onSaved, onClose }: Props) {
 
         {section('Leave pay (untaken annual leave)', <>
           {field('Days', <input type="number" min={0} step={0.5} className="form-control" value={f.leaveDays}
-            onChange={e => { const d = num(e.target.value); set({ leaveDays: d, leavePay: Math.round(d * f.leaveDailyRate) }); }} />,
+            onChange={e => { const d = num(e.target.value); set({ leaveDays: d, leavePay: money(d * f.leaveDailyRate) }); }} />,
             ctx.leaveDaysRemaining != null ? `${ctx.leaveDaysRemaining} days left this year` : 'No annual leave balance found')}
           {field('Daily rate (KES)', <input type="number" min={0} className="form-control" value={f.leaveDailyRate}
-            onChange={e => { const r = num(e.target.value); set({ leaveDailyRate: r, leavePay: Math.round(f.leaveDays * r) }); }} />,
+            onChange={e => { const r = num(e.target.value); set({ leaveDailyRate: r, leavePay: money(f.leaveDays * r) }); }} />,
             'Monthly pay ÷ 22 working days')}
           {field('Leave pay (KES)', <input type="number" min={0} className="form-control" value={f.leavePay}
             onChange={e => set({ leavePay: num(e.target.value) })} />)}

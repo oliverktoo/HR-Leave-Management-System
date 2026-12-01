@@ -9,6 +9,8 @@
 // This module is pure (no database) so it can be tested against hand-worked
 // examples. Statutory rates for past months come from PAYE_HISTORY below.
 
+import { money, sumMoney } from './money';
+
 export interface PayeBand { min: number; max: number | null; rate: number }
 
 /** Monthly PAYE rules by start month (YYYY-MM). Only periods arrears can reach (≤ 5 years back). */
@@ -162,11 +164,11 @@ export function computeArrearsTax(
   const months: ArrearsMonthResult[] = [];
   const missing: Month[] = [];
   for (const month of [...shares.keys()].sort()) {
-    const share = shares.get(month)!;
+    const share = money(shares.get(month)!);
     const rules = rulesFor(month);
     if (!rules) { errors.push(`No PAYE rates on record for ${month}`); continue; }
     // SHIF and Housing Levy charged on the arrears are deductible for months under the Dec 2024 rules
-    const deductible = basis !== 'secondary' && month >= STATUTORY_DEDUCTIBLE_FROM ? share * (sha + ahl) : 0;
+    const deductible = basis !== 'secondary' && month >= STATUTORY_DEDUCTIBLE_FROM ? money(share * (sha + ahl)) : 0;
     const base = baseFor(month);
     if (base == null) {
       missing.push(month);
@@ -174,16 +176,16 @@ export function computeArrearsTax(
       continue;
     }
     const tax = (t: number) => {
-      if (basis === 'secondary') return Math.round(t * (opts.secondaryRate ?? 0.35));
+      if (basis === 'secondary') return money(t * (opts.secondaryRate ?? 0.35));
       const relief = basis === 'resident' ? rules.relief : 0;
-      return Math.max(0, Math.round(bandTax(t, rules.bands)) - relief);
+      return Math.max(0, money(money(bandTax(t, rules.bands)) - relief));
     };
     const taxBefore = tax(base);
-    const taxAfter = tax(base + share - deductible);
-    months.push({ month, share, deductible, base, taxBefore, taxAfter, extra: taxAfter - taxBefore, deemed: deemed.has(month) });
+    const taxAfter = tax(money(base + share - deductible));
+    months.push({ month, share, deductible, base, taxBefore, taxAfter, extra: money(taxAfter - taxBefore), deemed: deemed.has(month) });
   }
 
   const totalArrears = entries.filter(e => e.amount > 0).reduce((s, e) => s + e.amount, 0);
-  const extraPaye = missing.length || errors.length ? 0 : months.reduce((s, m) => s + m.extra, 0);
+  const extraPaye = missing.length || errors.length ? 0 : sumMoney(...months.map(m => m.extra));
   return { months, totalArrears, extraPaye, missing, errors };
 }

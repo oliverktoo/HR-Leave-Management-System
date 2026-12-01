@@ -9,6 +9,7 @@
 //   Gratuity earned from 1 Jul 2025             tax-free (Finance Act 2025)
 //   Compensation for loss of office             spread forward: over the unexpired term of a fixed-term
 //                                               contract, or over 3 years if the contract makes no provision
+import { money } from './money';
 import { bandTax, computeArrearsTax, monthsBetween, rulesFor, type ArrearsResult, type Month, type TaxBasis } from './arrears';
 
 /** Gratuity earned from this month on is exempt from income tax (Finance Act 2025, KRA notice 2246). */
@@ -27,17 +28,17 @@ export function completedYears(start: string, end: string): number {
 
 /** Redundancy severance (Employment Act s.40): not less than 15 days' pay per completed year. */
 export function suggestSeverance(monthlyBasic: number, years: number): number {
-  return Math.round((monthlyBasic / 30) * 15 * years);
+  return money((monthlyBasic / 30) * 15 * years);
 }
 
 /** Leave pay for untaken days at monthly pay ÷ working days per month. */
 export function suggestLeavePay(monthlyPay: number, days: number, workingDaysPerMonth = 22): number {
-  return Math.round((monthlyPay / workingDaysPerMonth) * Math.max(0, days));
+  return money((monthlyPay / workingDaysPerMonth) * Math.max(0, days));
 }
 
 /** Pay in lieu of notice. */
 export function suggestNoticePay(monthlyPay: number, months: number): number {
-  return Math.round(monthlyPay * Math.max(0, months));
+  return money(monthlyPay * Math.max(0, months));
 }
 
 /** Whole months between the month after the last working day and the contract end (unexpired term). */
@@ -67,11 +68,11 @@ function annualRules(month: Month): Rules {
  */
 export function lumpSumTax(yearTaxable: number, lump: number, paymentMonth: Month, basis: TaxBasis = 'resident', secondaryRate = 0.35): number {
   if (lump <= 0) return 0;
-  if (basis === 'secondary') return Math.round(lump * secondaryRate);
+  if (basis === 'secondary') return money(lump * secondaryRate);
   const a = annualRules(paymentMonth);
   const relief = basis === 'resident' ? a.relief : 0;
-  const tax = (t: number) => Math.max(0, Math.round(bandTax(t, a.bands)) - relief);
-  return tax(yearTaxable + lump) - tax(yearTaxable);
+  const tax = (t: number) => Math.max(0, money(money(bandTax(t, a.bands)) - relief));
+  return money(tax(money(yearTaxable + lump)) - tax(yearTaxable));
 }
 
 /** Split gratuity for a service period into the taxable (before Jul 2025) and exempt parts, evenly by month. */
@@ -79,10 +80,10 @@ export function splitGratuity(amount: number, from: Month, to: Month): { taxable
   if (amount <= 0 || !from || !to || from > to) return { taxable: 0, exempt: Math.max(0, amount), taxableFrom: null, taxableTo: null };
   const months = monthsBetween(from, to);
   const before = months.filter(m => m < GRATUITY_EXEMPT_FROM);
-  const taxable = Math.round((amount * before.length) / months.length);
+  const taxable = money((amount * before.length) / months.length);
   return {
     taxable,
-    exempt: amount - taxable,
+    exempt: money(amount - taxable),
     taxableFrom: before[0] ?? null,
     taxableTo: before[before.length - 1] ?? null,
   };
@@ -96,11 +97,11 @@ export function splitGratuity(amount: number, from: Month, to: Month): { taxable
 export function compensationTax(amount: number, months: number, paymentMonth: Month, basis: TaxBasis = 'resident', secondaryRate = 0.35): number {
   if (amount <= 0) return 0;
   const n = Math.max(1, Math.round(months));
-  if (basis === 'secondary') return Math.round(amount * secondaryRate);
+  if (basis === 'secondary') return money(amount * secondaryRate);
   const r = rulesFor(paymentMonth);
   if (!r) throw new Error(`No PAYE rates on record for ${paymentMonth}`);
   const perMonth = amount / n;
-  return Math.round(bandTax(perMonth, r.bands) * n);
+  return money(bandTax(perMonth, r.bands) * n);
 }
 
 export interface TerminalInputs {
@@ -153,7 +154,7 @@ export function terminalTax(input: TerminalInputs, baseFor: (m: Month) => number
     gratuityTax,
     gratuitySpread,
     compensationTax: compTax,
-    total: missing.length || errors.length ? 0 : severanceTax + gratuityTax + compTax,
+    total: missing.length || errors.length ? 0 : money(severanceTax + gratuityTax + compTax),
     missing,
     errors,
   };

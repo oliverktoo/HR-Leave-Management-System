@@ -2,6 +2,7 @@
 // Formats follow KRA iTax requirements for PAYE returns
 
 import { supabase } from '../lib/supabaseClient';
+import { money } from './money';
 import { getPayrollLines, getPayrollRuns, PayrollLine, PayrollRun } from './payrollService';
 
 // ─── Types ───────────────────────────────────────────────────────────────────
@@ -88,15 +89,15 @@ export async function getAnnualSummaries(year: number): Promise<AnnualEmployeeSu
         paye_amount: line.paye_amount,
       });
 
-      entry.total_basic             += line.basic_salary;
-      entry.total_gross             += line.gross_pay;
-      entry.total_nssf              += line.nssf_total;
-      entry.total_sha               += line.sha_amount;
-      entry.total_housing_levy      += line.housing_levy_employee;
-      entry.total_taxable           += line.taxable_income;
-      entry.total_paye_before_relief += line.paye_before_relief;
-      entry.total_personal_relief   += line.personal_relief;
-      entry.total_paye              += line.paye_amount;
+      entry.total_basic             = money(entry.total_basic + line.basic_salary);
+      entry.total_gross             = money(entry.total_gross + line.gross_pay);
+      entry.total_nssf              = money(entry.total_nssf + line.nssf_total);
+      entry.total_sha               = money(entry.total_sha + line.sha_amount);
+      entry.total_housing_levy      = money(entry.total_housing_levy + line.housing_levy_employee);
+      entry.total_taxable           = money(entry.total_taxable + line.taxable_income);
+      entry.total_paye_before_relief = money(entry.total_paye_before_relief + line.paye_before_relief);
+      entry.total_personal_relief   = money(entry.total_personal_relief + line.personal_relief);
+      entry.total_paye              = money(entry.total_paye + line.paye_amount);
     });
   });
 

@@ -59,11 +59,11 @@ describe('PAYE bands', () => {
   test.each([
     [10_000, 1_000, 0],          // below relief
     [24_000, 2_400, 0],          // exactly the first band: fully relieved
-    [32_333, 4_483, 2_083],      // 2,400 + 8,333×25% = 4,483.25
-    [89_750, 21_708, 19_308],    // + 57,417×30%
-    [600_000, 177_283, 174_883],   // 4,483.25 + 467,667×30% (140,300.10) + 100,000×32.5% (32,500)
-    [1_000_000, 312_283, 309_883], // 4,483.25 + 140,300.10 + 300,000×32.5% + 200,000×35%
-  ])('taxable %i → before relief %i, after %i', (taxable, before, after) => {
+    [32_333, 4_483.25, 2_083.25],      // 2,400 + 8,333×25% = 4,483.25
+    [89_750, 21_708.35, 19_308.35],    // + 57,417×30%
+    [600_000, 177_283.35, 174_883.35],   // 4,483.25 + 467,667×30% (140,300.10) + 100,000×32.5% (32,500)
+    [1_000_000, 312_283.35, 309_883.35], // 4,483.25 + 140,300.10 + 300,000×32.5% + 200,000×35%
+  ])('taxable %s → before relief %s, after %s', (taxable, before, after) => {
     const r = computePAYE(taxable, SETTINGS.paye_bands, SETTINGS.paye_personal_relief);
     expect([r.payeBeforeRelief, r.paye]).toEqual([before, after]);
   });
@@ -87,9 +87,9 @@ describe('full payroll line', () => {
     expect(l.sha_amount).toBe(2_750);
     expect(l.housing_levy_employee).toBe(1_500);
     expect(l.taxable_income).toBe(89_750);   // 100,000 − 6,000 − 2,750 − 1,500
-    expect(l.paye_amount).toBe(19_308);
-    expect(l.total_deductions).toBe(29_558);
-    expect(l.net_pay).toBe(70_442);
+    expect(l.paye_amount).toBe(19_308.35);
+    expect(l.total_deductions).toBe(29_558.35);
+    expect(l.net_pay).toBe(70_441.65);
     expect(l.nssf_employer).toBe(6_000);
     expect(l.housing_levy_employer).toBe(1_500);
   });
@@ -104,21 +104,21 @@ describe('full payroll line', () => {
   test('high earner (KES 300,000)', () => {
     const l = computePayrollLine(employee({ basic_salary: 300_000 }), SETTINGS);
     expect(l.taxable_income).toBe(280_770);  // 300,000 − 6,480 − 8,250 − 4,500
-    expect(l.paye_amount).toBe(76_614);
-    expect(l.net_pay).toBe(300_000 - 6_480 - 8_250 - 4_500 - 76_614);
+    expect(l.paye_amount).toBe(76_614.35);
+    expect(l.net_pay).toBeCloseTo(300_000 - 6_480 - 8_250 - 4_500 - 76_614.35, 2);
   });
 
   test('pension deduction (NSSF + supplementary) is capped at KES 30,000', () => {
     const l = computePayrollLine(employee({ basic_salary: 100_000, supplementary_pension: 30_000 }), SETTINGS);
     expect(l.taxable_income).toBe(65_750);   // 100,000 − 30,000 cap − 2,750 − 1,500
-    expect(l.paye_amount).toBe(12_108);
-    expect(l.net_pay).toBe(100_000 - (6_000 + 2_750 + 1_500 + 12_108) - 30_000);
+    expect(l.paye_amount).toBe(12_108.35);
+    expect(l.net_pay).toBeCloseTo(100_000 - (6_000 + 2_750 + 1_500 + 12_108.35) - 30_000, 2);
   });
 
   test('insurance relief is 15% of the medical premium, capped at KES 5,000', () => {
     const small = computePayrollLine(employee({ basic_salary: 100_000, medical_premium: 10_000 }), SETTINGS);
     expect(small.insurance_relief).toBe(1_500);
-    expect(small.paye_amount).toBe(19_308 - 1_500);
+    expect(small.paye_amount).toBeCloseTo(19_308.35 - 1_500, 2);
     const big = computePayrollLine(employee({ basic_salary: 100_000, medical_premium: 40_000 }), SETTINGS);
     expect(big.insurance_relief).toBe(5_000);
   });
@@ -142,14 +142,14 @@ describe('full payroll line', () => {
                  sacco_loan_repayment: 1_000, salary_advance_monthly_recovery: 4_000 }),
       SETTINGS, [{ name: 'Welfare', amount: 500 }]);
     expect(l.taxable_income).toBe(89_750);
-    expect(l.net_pay).toBe(70_442 - 2_000 - 3_000 - 1_000 - 4_000 - 500);
+    expect(l.net_pay).toBeCloseTo(70_441.65 - 2_000 - 3_000 - 1_000 - 4_000 - 500, 2);
   });
 
   test('benefits in kind within the annual exemption (≤ 60,000/yr = 5,000/month) are not taxed', () => {
     const l = computePayrollLine(employee({ basic_salary: 100_000 }), SETTINGS, [], 0, 22, { benefits_in_kind: 4_000 });
     expect(l.bik_taxable).toBe(0);
     expect(l.taxable_income).toBe(89_750);
-    expect(l.paye_amount).toBe(19_308);
+    expect(l.paye_amount).toBe(19_308.35);
   });
 
   test('net pay never goes negative', () => {
@@ -170,8 +170,8 @@ describe('per diem (ITA s.5(2)(a), KES 10,000/day tax-free)', () => {
     expect(l.per_diem_exempt).toBe(15_000);
     expect(l.gross_pay).toBe(115_000);
     expect(l.taxable_income).toBe(89_750);
-    expect(l.paye_amount).toBe(19_308);
-    expect(l.net_pay).toBe(115_000 - 29_558);
+    expect(l.paye_amount).toBe(19_308.35);
+    expect(l.net_pay).toBeCloseTo(115_000 - 29_558.35, 2);
   });
 
   test('above the limit: only the excess is pay', () => {
@@ -183,8 +183,8 @@ describe('per diem (ITA s.5(2)(a), KES 10,000/day tax-free)', () => {
     expect(l.sha_amount).toBe(3_025);
     expect(l.housing_levy_employee).toBe(1_650);
     expect(l.taxable_income).toBe(98_845);   // 110,000 − 6,480 − 3,025 − 1,650
-    expect(l.paye_amount).toBe(22_037);
-    expect(l.net_pay).toBe(130_000 - (6_480 + 3_025 + 1_650 + 22_037));
+    expect(l.paye_amount).toBe(22_036.85);
+    expect(l.net_pay).toBeCloseTo(130_000 - (6_480 + 3_025 + 1_650 + 22_036.85), 2);
   });
 
   test('no travel days recorded: the whole per diem is taxable pay', () => {
@@ -192,7 +192,7 @@ describe('per diem (ITA s.5(2)(a), KES 10,000/day tax-free)', () => {
       { per_diem_amount: 30_000 }, PERIOD);
     expect(l.per_diem_exempt).toBe(0);
     expect(l.taxable_income).toBe(117_995);  // 130,000 − 6,480 − 3,575 − 1,950
-    expect(l.paye_amount).toBe(27_782);
+    expect(l.paye_amount).toBe(27_781.85);
   });
 
   test('the daily limit comes from payroll settings when set', () => {
@@ -207,15 +207,15 @@ describe('deductions from taxable income', () => {
     const l = computePayrollLine(employee({ basic_salary: 100_000, mortgage_interest_monthly: 40_000 }), SETTINGS, [], 0, 22, {}, PERIOD);
     expect(l.mortgage_interest_deduction).toBe(30_000);
     expect(l.taxable_income).toBe(59_750);
-    expect(l.paye_amount).toBe(10_308);
-    expect(l.net_pay).toBe(100_000 - (6_000 + 2_750 + 1_500 + 10_308));  // tax only — not a payroll deduction
+    expect(l.paye_amount).toBe(10_308.35);
+    expect(l.net_pay).toBeCloseTo(100_000 - (6_000 + 2_750 + 1_500 + 10_308.35), 2);  // tax only — not a payroll deduction
   });
 
   test('post-retirement medical fund, capped at 15,000/month', () => {
     const l = computePayrollLine(employee({ basic_salary: 100_000, post_retirement_medical_monthly: 20_000 }), SETTINGS, [], 0, 22, {}, PERIOD);
     expect(l.prmf_deduction).toBe(15_000);
     expect(l.taxable_income).toBe(74_750);
-    expect(l.paye_amount).toBe(14_808);
+    expect(l.paye_amount).toBe(14_808.35);
   });
 });
 
@@ -233,14 +233,14 @@ describe('persons with disability (first 150,000/month exempt)', () => {
     const l = computePayrollLine(employee({ basic_salary: 300_000, ...cert }), SETTINGS, [], 0, 22, {}, PERIOD);
     expect(l.disability_exemption).toBe(150_000);
     expect(l.taxable_income).toBe(130_770);  // 280,770 − 150,000
-    expect(l.paye_amount).toBe(31_614);
+    expect(l.paye_amount).toBe(31_614.35);
   });
 
   test('expired certificate: no exemption', () => {
     const l = computePayrollLine(employee({ basic_salary: 300_000, ...cert, disability_exemption_expiry: '2026-09-29' }),
       SETTINGS, [], 0, 22, {}, PERIOD);
     expect(l.disability_exemption).toBe(0);
-    expect(l.paye_amount).toBe(76_614);
+    expect(l.paye_amount).toBe(76_614.35);
   });
 
   test('no certificate number: no exemption', () => {
@@ -258,7 +258,7 @@ describe('non-resident employee', () => {
     expect(l.taxable_income).toBe(89_750);
     expect(l.personal_relief).toBe(0);
     expect(l.insurance_relief).toBe(0);
-    expect(l.paye_amount).toBe(21_708);
+    expect(l.paye_amount).toBe(21_708.35);
   });
 
   test('mortgage interest deduction does not apply', () => {
@@ -295,13 +295,13 @@ describe('salary arrears on a payslip line', () => {
     expect([l.arrears_sha, l.arrears_housing_levy]).toEqual([825, 450]);
     expect(l.taxable_income).toBe(89_750);                // this month only
     expect(l.arrears_paye).toBe(8_619);
-    expect(l.paye_amount).toBe(27_927);                   // 19,308 + 8,619
-    expect(l.net_pay).toBe(90_548);
+    expect(l.paye_amount).toBe(27_927.35);                   // 19,308 + 8,619
+    expect(l.net_pay).toBe(90_547.65);
   });
 
   test('no arrears amount → arrears PAYE ignored', () => {
     const l = computePayrollLine(employee({ basic_salary: 100_000 }), SETTINGS, [], 0, 22, { arrears_paye: 5_000 }, PERIOD);
-    expect(l.paye_amount).toBe(19_308);
+    expect(l.paye_amount).toBe(19_308.35);
   });
 });
 
@@ -317,13 +317,13 @@ describe('final dues on a payslip line', () => {
     expect(l.sha_amount).toBe(6_875);
     expect(l.housing_levy_employee).toBe(3_750);
     expect(l.taxable_income).toBe(232_895);            // 250,000 − 6,480 − 6,875 − 3,750
-    expect(l.paye_amount).toBe(62_252 + 156_000);
-    expect(l.net_pay).toBe(890_000 - (6_480 + 6_875 + 3_750 + 218_252));
+    expect(l.paye_amount).toBe(218_251.85);   // (4,483.25 + 200,562×30% − 2,400 = 62,251.85) + 156,000
+    expect(l.net_pay).toBeCloseTo(890_000 - (6_480 + 6_875 + 3_750 + 218_251.85), 2);
   });
 
   test('terminal PAYE is ignored when there are no lump sums', () => {
     const l = computePayrollLine(employee({ basic_salary: 100_000 }), SETTINGS, [], 0, 22, { terminal_paye: 9_999 }, PERIOD);
-    expect(l.paye_amount).toBe(19_308);
+    expect(l.paye_amount).toBe(19_308.35);
   });
 });
 
@@ -355,5 +355,25 @@ describe('payrollDays (paid days on a line)', () => {
   test("a leaver's final-dues days worked wins", () => {
     expect(payrollDays({ ...base, unpaidLeaveDays: 2, finalDuesDaysWorked: 10 }))
       .toEqual({ unpaidDays: 11, daysWorked: 10, attUnpaidDays: 0 });
+  });
+});
+
+describe('amounts are kept to the cent', () => {
+  test('KES 33,333 gross: SHIF, Housing Levy and PAYE carry cents', () => {
+    const l = computePayrollLine(employee({ basic_salary: 33_333 }), SETTINGS, [], 0, 22, {}, PERIOD);
+    expect(l.sha_amount).toBe(916.66);              // 2.75% = 916.6575
+    expect(l.housing_levy_employee).toBe(500);      // 1.5% = 499.995
+    expect(l.nssf_tier1 + l.nssf_tier2).toBe(1_999.98);  // 540 + 6% × 24,333
+    // taxable = 33,333 − 1,999.98 − 916.66 − 500 = 29,916.36
+    expect(l.taxable_income).toBe(29_916.36);
+    // 2,400 + 5,916.36 × 25% (1,479.09) = 3,879.09 − 2,400 relief = 1,479.09
+    expect(l.paye_amount).toBe(1_479.09);
+    expect(l.net_pay).toBe(33_333 - 1_999.98 - 916.66 - 500 - 1_479.09);
+  });
+
+  test('a part month is paid to the cent, not rounded to the shilling', () => {
+    // 100,000 × 20/21 = 95,238.095… → 95,238.10
+    const l = computePayrollLine(employee({ basic_salary: 100_000 }), SETTINGS, [], 1, 21, {}, PERIOD);
+    expect(l.gross_pay).toBe(95_238.1);
   });
 });

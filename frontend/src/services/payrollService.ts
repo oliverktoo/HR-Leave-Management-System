@@ -3,6 +3,7 @@
 import { supabase } from '../lib/supabaseClient';
 import { computeArrearsTax, monthsBetween, spreadArrears, type ArrearsEntry, type ArrearsResult, type Month, type TaxBasis } from './arrears';
 import { splitGratuity, terminalTax, type TerminalTax } from './finalDues';
+import { money, sumMoney } from './money';
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -375,19 +376,19 @@ export function computeNSSF(
   s: Pick<PayrollSettings, 'nssf_tier1_ceiling' | 'nssf_tier2_ceiling' | 'nssf_employee_rate' | 'nssf_employer_rate'>
 ): { tier1: number; tier2: number; employee: number; employer: number } {
   const tier1Base = Math.min(grossPay, s.nssf_tier1_ceiling);
-  const tier1 = Math.round(tier1Base * s.nssf_employee_rate);
+  const tier1 = money(tier1Base * s.nssf_employee_rate);
 
   const tier2Base = Math.max(0, Math.min(grossPay, s.nssf_tier2_ceiling) - s.nssf_tier1_ceiling);
-  const tier2 = Math.round(tier2Base * s.nssf_employee_rate);
+  const tier2 = money(tier2Base * s.nssf_employee_rate);
 
-  const employerTier1 = Math.round(tier1Base * s.nssf_employer_rate);
-  const employerTier2 = Math.round(tier2Base * s.nssf_employer_rate);
+  const employerTier1 = money(tier1Base * s.nssf_employer_rate);
+  const employerTier2 = money(tier2Base * s.nssf_employer_rate);
 
   return {
     tier1,
     tier2,
-    employee: tier1 + tier2,
-    employer: employerTier1 + employerTier2,
+    employee: sumMoney(tier1, tier2),
+    employer: sumMoney(employerTier1, employerTier2),
   };
 }
 
@@ -407,8 +408,8 @@ export function computePAYE(
     remaining -= inBand;
   }
 
-  payeBeforeRelief = Math.round(payeBeforeRelief);
-  const paye = Math.max(0, Math.round(payeBeforeRelief - personalRelief));
+  payeBeforeRelief = money(payeBeforeRelief);
+  const paye = Math.max(0, money(payeBeforeRelief - personalRelief));
 
   return { payeBeforeRelief, paye };
 }
@@ -417,7 +418,7 @@ export function computeSHA(
   grossPay: number,
   s: Pick<PayrollSettings, 'sha_rate' | 'sha_minimum'>
 ): number {
-  return Math.max(s.sha_minimum, Math.round(grossPay * s.sha_rate));
+  return Math.max(s.sha_minimum, money(grossPay * s.sha_rate));
 }
 
 export function computeHousingLevy(
@@ -425,8 +426,8 @@ export function computeHousingLevy(
   s: Pick<PayrollSettings, 'housing_levy_employee_rate' | 'housing_levy_employer_rate'>
 ): { employee: number; employer: number } {
   return {
-    employee: Math.round(grossPay * s.housing_levy_employee_rate),
-    employer: Math.round(grossPay * s.housing_levy_employer_rate),
+    employee: money(grossPay * s.housing_levy_employee_rate),
+    employer: money(grossPay * s.housing_levy_employer_rate),
   };
 }
 
@@ -549,17 +550,18 @@ export function computePayrollLine(
 
   // Variable pay is NOT prorated (paid for what was earned)
   // gross_pay = cash paid (BIK excluded — not a bank transfer)
-  const currentGross = Math.round(fixedGross * prorationFactor)
-    + overtimeAmount + bonusAmount + actingAllowance + perDiemAmount + otherVariableTotal
-    + leavePay + noticePay;
-  const grossPay = currentGross + arrearsAmount + terminalLumps;
+  // Amounts are kept to the cent (money.ts), never rounded to whole shillings
+  const currentGross = sumMoney(money(fixedGross * prorationFactor),
+    overtimeAmount, bonusAmount, actingAllowance, perDiemAmount, otherVariableTotal,
+    leavePay, noticePay);
+  const grossPay = sumMoney(currentGross, arrearsAmount, terminalLumps);
 
   // Per diem (ITA s.5(2)(a)): up to the daily limit × days away on official duty is a
   // reimbursement, not income — excluded from tax and from the NSSF/SHIF/Housing Levy
   // base. Any excess, or per diem with no travel days recorded, is taxable pay.
-  const perDiemExempt = Math.min(perDiemAmount, Math.round(perDiemDays * L.per_diem_daily_exempt));
+  const perDiemExempt = Math.min(perDiemAmount, money(perDiemDays * L.per_diem_daily_exempt));
   // This month's earnings only — arrears are handled separately below
-  const statutoryBase = currentGross - perDiemExempt;
+  const statutoryBase = money(currentGross - perDiemExempt);
 
   // Benefits in kind: tax-free when the aggregate value is within the annual limit
   // (applied monthly: ≤ limit/12); above it the whole value is taxable.
@@ -571,18 +573,18 @@ export function computePayrollLine(
   const housingCurrent = computeHousingLevy(statutoryBase, settings);
   // SHIF and Housing Levy are also charged on arrears paid now (NSSF is not recomputed
   // for past months). Their tax effect is in the spread-back calculation.
-  const shaArrears = Math.round(arrearsAmount * settings.sha_rate);
+  const shaArrears = money(arrearsAmount * settings.sha_rate);
   const housingArrears = computeHousingLevy(arrearsAmount, settings);
-  const sha = shaCurrent + shaArrears;
+  const sha = sumMoney(shaCurrent, shaArrears);
   const housing = {
-    employee: housingCurrent.employee + housingArrears.employee,
-    employer: housingCurrent.employer + housingArrears.employer,
+    employee: sumMoney(housingCurrent.employee, housingArrears.employee),
+    employer: sumMoney(housingCurrent.employer, housingArrears.employer),
   };
 
   // Allowable deductions (Tax Laws (Amendment) Act 2024, effective 27 Dec 2024 — KRA
   // notice 2157). Secondary employment gets none: they are claimed at the main employer.
   const pensionDeduction = secondary ? 0 : Math.min(
-    nssf.employee + (profile.supplementary_pension || 0), L.pension_deduction_cap_monthly);
+    sumMoney(nssf.employee, profile.supplementary_pension || 0), L.pension_deduction_cap_monthly);
   const mortgageDeduction = secondary || residency === 'non_resident' ? 0
     : Math.min(Math.max(0, profile.mortgage_interest_monthly || 0), L.mortgage_interest_cap_monthly);
   const prmfDeduction = secondary ? 0
@@ -590,13 +592,13 @@ export function computePayrollLine(
   const shaDeduction = secondary ? 0 : shaCurrent;
   const housingDeduction = secondary ? 0 : housingCurrent.employee;
 
-  const incomeAfterDeductions = Math.max(0,
-    statutoryBase + bikTaxable - pensionDeduction - shaDeduction - housingDeduction - mortgageDeduction - prmfDeduction);
+  const incomeAfterDeductions = Math.max(0, money(
+    statutoryBase + bikTaxable - pensionDeduction - shaDeduction - housingDeduction - mortgageDeduction - prmfDeduction));
 
   // Persons with disability: first KES 150,000/month exempt with a valid certificate
   const disabilityExemption = hasValidDisabilityExemption(profile, options.periodEnd)
     ? Math.min(incomeAfterDeductions, L.disability_exemption_monthly) : 0;
-  const taxableIncome = incomeAfterDeductions - disabilityExemption;
+  const taxableIncome = money(incomeAfterDeductions - disabilityExemption);
 
   // PAYE
   let payeBeforeRelief: number;
@@ -604,7 +606,7 @@ export function computePayrollLine(
   let insuranceRelief: number;
   if (secondary) {
     // Highest marginal rate on the whole taxable pay; reliefs are given by the main employer
-    payeBeforeRelief = Math.round(taxableIncome * L.secondary_employment_rate);
+    payeBeforeRelief = money(taxableIncome * L.secondary_employment_rate);
     personalRelief = 0;
     insuranceRelief = 0;
   } else {
@@ -612,13 +614,13 @@ export function computePayrollLine(
     // Reliefs are for residents only (KRA: non-residents get no personal relief)
     personalRelief = residency === 'resident' ? settings.paye_personal_relief : 0;
     insuranceRelief = residency === 'resident'
-      ? Math.min(Math.round((profile.medical_premium || 0) * L.insurance_relief_rate), L.insurance_relief_cap_monthly)
+      ? Math.min(money((profile.medical_premium || 0) * L.insurance_relief_rate), L.insurance_relief_cap_monthly)
       : 0;
   }
-  const paye = Math.max(0, payeBeforeRelief - personalRelief - insuranceRelief) + arrearsPaye + terminalPaye;
+  const paye = sumMoney(Math.max(0, money(payeBeforeRelief - personalRelief - insuranceRelief)), arrearsPaye, terminalPaye);
 
   // Statutory deductions total
-  const statutoryTotal = nssf.employee + sha + housing.employee + paye;
+  const statutoryTotal = sumMoney(nssf.employee, sha, housing.employee, paye);
 
   // Non-statutory deductions (SOP 6.4)
   const helb               = profile.helb_monthly_amount            || 0;
@@ -629,10 +631,10 @@ export function computePayrollLine(
   const courtDeduction     = variablePay.court_deduction_amount     || 0;
   const otherDeductTotal   = otherDeductions.reduce((s, d) => s + d.amount, 0);
 
-  const nonStatutoryTotal = helb + sacco + medical + pension + advanceRecovery + courtDeduction + otherDeductTotal;
+  const nonStatutoryTotal = sumMoney(helb, sacco, medical, pension, advanceRecovery, courtDeduction, otherDeductTotal);
 
-  const totalDeductions = statutoryTotal + nonStatutoryTotal;
-  const netPay = Math.max(0, grossPay - totalDeductions);
+  const totalDeductions = sumMoney(statutoryTotal, nonStatutoryTotal);
+  const netPay = Math.max(0, money(grossPay - totalDeductions));
 
   return {
     user_id: profile.id,
@@ -1356,10 +1358,10 @@ function sum<T>(
   arr: T[],
   key: keyof T | ((item: T) => number)
 ): number {
-  return arr.reduce((total, item) => {
+  return money(arr.reduce((total, item) => {
     const val = typeof key === 'function' ? key(item) : Number(item[key]);
     return total + (isNaN(val) ? 0 : val);
-  }, 0);
+  }, 0));
 }
 
 export function formatKES(amount: number): string {
@@ -1814,7 +1816,8 @@ export async function saveVariablePayForLine(
     }
   );
 
-  await supabase.from('payroll_runs').update(totals).eq('id', line.run_id);
+  const roundedTotals = Object.fromEntries(Object.entries(totals).map(([k, v]) => [k, money(Number(v))]));
+  await supabase.from('payroll_runs').update(roundedTotals).eq('id', line.run_id);
 }
 
 // ─── Ghost worker check ───────────────────────────────────────────────────────
@@ -1969,7 +1972,7 @@ export async function saveArrearsForLine(
     const rows = entries.map((e, i) => {
       const share = i === entries.length - 1
         ? result.extraPaye - allocated
-        : Math.round(result.extraPaye * (e.amount / result.totalArrears));
+        : money(result.extraPaye * (e.amount / result.totalArrears));
       allocated += share;
       return {
         run_id: line.run_id, line_id: lineId, user_id: line.user_id,

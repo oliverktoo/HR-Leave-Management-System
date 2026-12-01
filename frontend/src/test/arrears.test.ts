@@ -50,11 +50,11 @@ describe('extra PAYE', () => {
   test('within one band, Dec-2024 rules: SHIF and Housing Levy on the arrears are deductible', () => {
     // KES 100,000 earner (taxable 89,750); 30,000 arrears for Jul–Sep 2026 paid in Nov
     // per month: 10,000 − 4.25% = 9,575 more taxable at 30% → 2,872.50
-    //   tax(89,750) = 21,708 − 2,400 = 19,308; tax(99,325) = 24,581 − 2,400 = 22,181 → 2,873
+    //   tax(89,750) = 21,708.35 − 2,400 = 19,308.35; tax(99,325) = 24,580.85 − 2,400 = 22,180.85 → 2,872.50
     const r = computeArrearsTax([{ description: 'Increment', amount: 30_000, from: '2026-07', to: '2026-09' }],
       flat(89_750), { paymentMonth: '2026-11' });
-    expect(r.months.map(m => m.extra)).toEqual([2_873, 2_873, 2_873]);
-    expect(r.extraPaye).toBe(8_619);
+    expect(r.months.map(m => m.extra)).toEqual([2_872.5, 2_872.5, 2_872.5]);
+    expect(r.extraPaye).toBe(8_617.5);
   });
 
   test('2022 arrears use the 2021–2023 bands and no SHIF/Housing Levy deduction', () => {
@@ -77,17 +77,17 @@ describe('extra PAYE', () => {
   test('crossing into a higher band', () => {
     // base 30,000 (25% band to 32,333); +10,000 (Jul 2026, less 4.25% = 9,575)
     // before: 2,400 + 6,000×25% = 3,900 → 1,500
-    // after 39,575: 2,400 + 2,083.25 + 7,242×30% = 6,655.85 → 6,656 − 2,400 = 4,256 → extra 2,756
+    // after 39,575: 2,400 + 2,083.25 + 7,242×30% = 6,655.85 − 2,400 = 4,255.85 → extra 2,755.85
     const r = computeArrearsTax([{ description: 'X', amount: 10_000, from: '2026-07', to: '2026-07' }],
       flat(30_000), { paymentMonth: '2026-11' });
-    expect(r.extraPaye).toBe(2_756);
+    expect(r.extraPaye).toBe(2_755.85);
   });
 
   test('non-resident: no relief', () => {
-    // base 20,000: before 2,000; after 29,575 (Jul 2026): 2,400 + 5,575×25% = 3,793.75 → 3,794 → extra 1,794
+    // base 20,000: before 2,000; after 29,575 (Jul 2026): 2,400 + 5,575×25% = 3,793.75 → extra 1,793.75
     const r = computeArrearsTax([{ description: 'X', amount: 10_000, from: '2026-07', to: '2026-07' }],
       flat(20_000), { paymentMonth: '2026-11', basis: 'non_resident' });
-    expect(r.extraPaye).toBe(1_794);
+    expect(r.extraPaye).toBe(1_793.75);
   });
 
   test('secondary employment: flat 35% on the share, no deductions', () => {

@@ -90,7 +90,7 @@ describe('compensation for loss of office: spread forward', () => {
 
   test('fixed-term contract: over the unexpired term', () => {
     // 700,000 / 7 = 100,000/month: 4,483.25 + 67,667 × 30% = 24,783.35 × 7 = 173,483.45
-    expect(compensationTax(700_000, 7, '2026-11')).toBe(173_483);
+    expect(compensationTax(700_000, 7, '2026-11')).toBe(173_483.45);
   });
 });
 

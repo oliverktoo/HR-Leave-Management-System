@@ -8,6 +8,7 @@ import {
   PayrollLine,
   monthName,
 } from '../../services/payrollService';
+import { money } from '../../services/money';
 import { AdminSidebar } from '../admin/AdminSidebar';
 import NotificationBell from '../notifications/NotificationBell';
 import {
@@ -145,15 +146,15 @@ function parseImportCSV(text: string): AnnualEmployeeSummary[] {
       last_name:   emp.last_name,
       kra_pin:     emp.kra_pin,
       monthly:     m,
-      total_basic:              m.reduce((s, r) => s + r.basic_salary,        0),
-      total_gross:              m.reduce((s, r) => s + r.gross_pay,           0),
-      total_nssf:               m.reduce((s, r) => s + r.nssf_total,         0),
-      total_sha:                m.reduce((s, r) => s + r.sha_amount,          0),
-      total_housing_levy:       m.reduce((s, r) => s + r.housing_levy_employee, 0),
-      total_taxable:            m.reduce((s, r) => s + r.taxable_income,      0),
-      total_paye_before_relief: m.reduce((s, r) => s + r.paye_before_relief,  0),
-      total_personal_relief:    m.reduce((s, r) => s + r.personal_relief,     0),
-      total_paye:               m.reduce((s, r) => s + r.paye_amount,         0),
+      total_basic:              money(m.reduce((s, r) => s + r.basic_salary,        0)),
+      total_gross:              money(m.reduce((s, r) => s + r.gross_pay,           0)),
+      total_nssf:               money(m.reduce((s, r) => s + r.nssf_total,         0)),
+      total_sha:                money(m.reduce((s, r) => s + r.sha_amount,          0)),
+      total_housing_levy:       money(m.reduce((s, r) => s + r.housing_levy_employee, 0)),
+      total_taxable:            money(m.reduce((s, r) => s + r.taxable_income,      0)),
+      total_paye_before_relief: money(m.reduce((s, r) => s + r.paye_before_relief,  0)),
+      total_personal_relief:    money(m.reduce((s, r) => s + r.personal_relief,     0)),
+      total_paye:               money(m.reduce((s, r) => s + r.paye_amount,         0)),
     };
   });
 }
@@ -821,23 +822,23 @@ export function PayrollKRAExports() {
                         <td style={{ color: line.profile?.kra_pin ? undefined : '#ef4444' }}>
                           {line.profile?.kra_pin || 'Missing'}
                         </td>
-                        <td>KES {line.gross_pay.toLocaleString()}</td>
-                        <td>KES {line.taxable_income.toLocaleString()}</td>
-                        <td><strong>KES {line.paye_amount.toLocaleString()}</strong></td>
+                        <td>KES {line.gross_pay.toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                        <td>KES {line.taxable_income.toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                        <td><strong>KES {line.paye_amount.toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong></td>
                       </>
                     )}
                     {tab === 'nssf' && (
                       <>
-                        <td>KES {line.gross_pay.toLocaleString()}</td>
-                        <td>KES {line.nssf_total.toLocaleString()}</td>
-                        <td>KES {line.nssf_employer.toLocaleString()}</td>
+                        <td>KES {line.gross_pay.toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                        <td>KES {line.nssf_total.toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                        <td>KES {line.nssf_employer.toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
                       </>
                     )}
                     {tab === 'bank' && (
                       <>
                         <td>{line.profile?.bank_name || '—'}</td>
                         <td>{line.profile?.bank_account_number ? `****${line.profile.bank_account_number.slice(-4)}` : '—'}</td>
-                        <td><strong>KES {line.net_pay.toLocaleString()}</strong></td>
+                        <td><strong>KES {line.net_pay.toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong></td>
                       </>
                     )}
                   </tr>
