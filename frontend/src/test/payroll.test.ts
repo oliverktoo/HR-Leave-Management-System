@@ -269,17 +269,30 @@ describe('non-resident employee', () => {
 });
 
 describe('secondary employment', () => {
-  test('35% on the whole taxable pay, no deductions or reliefs', () => {
+  // KRA P10: NSSF, SHIF and Housing Levy still reduce taxable pay; then a flat 35%,
+  // no personal or insurance relief, no mortgage/PRMF (claimed at the main employer)
+  test('35% of taxable pay after NSSF, SHIF and Housing Levy; no reliefs', () => {
     const l = computePayrollLine(employee({ basic_salary: 100_000, tax_employment_category: 'secondary',
       mortgage_interest_monthly: 30_000, medical_premium: 10_000 }), SETTINGS, [], 0, 22, {}, PERIOD);
     expect(l.tax_basis).toBe('secondary');
-    expect(l.taxable_income).toBe(100_000);
+    expect(l.pension_deduction).toBe(6_000);
+    expect(l.mortgage_interest_deduction).toBe(0);
+    expect(l.taxable_income).toBe(89_750);              // 100,000 − 6,000 − 2,750 − 1,500
     expect(l.personal_relief).toBe(0);
     expect(l.insurance_relief).toBe(0);
-    expect(l.paye_amount).toBe(35_000);
+    expect(l.paye_amount).toBe(31_412.5);               // 35% × 89,750
     // statutory contributions are still deducted from pay
     expect(l.nssf_tier1 + l.nssf_tier2 + l.sha_amount + l.housing_levy_employee).toBe(10_250);
-    expect(l.net_pay).toBe(100_000 - (10_250 + 35_000) - 10_000);
+    expect(l.net_pay).toBe(100_000 - (10_250 + 31_412.5) - 10_000);
+  });
+
+  test('FKF case: gross 155,445.26 as a secondary job', () => {
+    // NSSF 6,480 · SHIF 4,274.74 · AHL 2,331.68 → taxable 142,358.84 × 35% = 49,825.59
+    const l = computePayrollLine(employee({ basic_salary: 155_445.26, tax_employment_category: 'secondary' }),
+      SETTINGS, [], 0, 22, {}, PERIOD);
+    expect(l.taxable_income).toBe(142_358.84);
+    expect(l.paye_amount).toBe(49_825.59);
+    expect(l.net_pay).toBe(92_533.25);
   });
 });
 

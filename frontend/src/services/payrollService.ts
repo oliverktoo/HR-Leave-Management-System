@@ -582,15 +582,18 @@ export function computePayrollLine(
   };
 
   // Allowable deductions (Tax Laws (Amendment) Act 2024, effective 27 Dec 2024 — KRA
-  // notice 2157). Secondary employment gets none: they are claimed at the main employer.
-  const pensionDeduction = secondary ? 0 : Math.min(
+  // notice 2157). Pension (NSSF + registered scheme), SHIF and Housing Levy reduce
+  // employment income from ANY employment, so a secondary employer deducts the ones it
+  // withholds (as KRA's P10 does for secondary employees). Mortgage interest and the
+  // post-retirement medical fund are personal claims made once, at the main employer.
+  const pensionDeduction = Math.min(
     sumMoney(nssf.employee, profile.supplementary_pension || 0), L.pension_deduction_cap_monthly);
   const mortgageDeduction = secondary || residency === 'non_resident' ? 0
     : Math.min(Math.max(0, profile.mortgage_interest_monthly || 0), L.mortgage_interest_cap_monthly);
   const prmfDeduction = secondary ? 0
     : Math.min(Math.max(0, profile.post_retirement_medical_monthly || 0), L.prmf_cap_monthly);
-  const shaDeduction = secondary ? 0 : shaCurrent;
-  const housingDeduction = secondary ? 0 : housingCurrent.employee;
+  const shaDeduction = shaCurrent;
+  const housingDeduction = housingCurrent.employee;
 
   const incomeAfterDeductions = Math.max(0, money(
     statutoryBase + bikTaxable - pensionDeduction - shaDeduction - housingDeduction - mortgageDeduction - prmfDeduction));
@@ -1554,9 +1557,9 @@ function taxComputationHtml(line: PayrollLine, kes: (n: number) => string): stri
     n(line.bik_taxable) > 0 ? row('Add: taxable benefits in kind', n(line.bik_taxable), '+ ') : '',
     n(line.benefits_in_kind) > 0 && n(line.bik_taxable) === 0
       ? `<tr><td colspan="2" style="color:#6b7280">Benefits in kind ${kes(n(line.benefits_in_kind))} — within the tax-free limit</td></tr>` : '',
-    !secondary && n(line.pension_deduction) > 0 ? row('Less: pension (NSSF + registered scheme)', n(line.pension_deduction), '− ') : '',
-    !secondary ? row('Less: SHIF', line.sha_amount - n(line.arrears_sha), '− ') : '',
-    !secondary ? row('Less: Housing Levy', line.housing_levy_employee - n(line.arrears_housing_levy), '− ') : '',
+    n(line.pension_deduction) > 0 ? row('Less: pension (NSSF + registered scheme)', n(line.pension_deduction), '− ') : '',
+    row('Less: SHIF', line.sha_amount - n(line.arrears_sha), '− '),
+    row('Less: Housing Levy', line.housing_levy_employee - n(line.arrears_housing_levy), '− '),
     n(line.mortgage_interest_deduction) > 0 ? row('Less: mortgage interest', n(line.mortgage_interest_deduction), '− ') : '',
     n(line.prmf_deduction) > 0 ? row('Less: post-retirement medical fund', n(line.prmf_deduction), '− ') : '',
     n(line.disability_exemption) > 0 ? row('Less: disability exemption', n(line.disability_exemption), '− ') : '',

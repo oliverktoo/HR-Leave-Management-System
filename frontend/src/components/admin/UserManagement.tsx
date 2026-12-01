@@ -11,6 +11,7 @@ interface UserProfile {
   email: string;
   first_name: string;
   last_name: string;
+  employee_id?: string | null;
   phone?: string | null;
   role: 'employee' | 'hod' | 'hr_admin' | 'super_admin' | 'finance' | 'ceo' | 'fleet_manager' | 'driver' | 'auditor';
   secondary_role?: AppRole | null;
@@ -47,6 +48,7 @@ const UserManagement = () => {
   const [showEditModal, setShowEditModal] = useState(false);
   const [selectedUser, setSelectedUser] = useState<UserProfile | null>(null);
   const [editEmail, setEditEmail] = useState('');
+  const [editEmployeeNumber, setEditEmployeeNumber] = useState('');
   const [showEmailConfirm, setShowEmailConfirm] = useState(false);
   const [showPasswordModal, setShowPasswordModal] = useState(false);
   const [showPasswordResetModal, setShowPasswordResetModal] = useState(false);
@@ -82,6 +84,7 @@ const UserManagement = () => {
           .select(`
             id,
             email,
+            employee_id,
             first_name,
             last_name,
             phone,
@@ -293,6 +296,16 @@ const UserManagement = () => {
           p_new_email: editEmail.trim().toLowerCase(),
         });
         if (rpcError) throw rpcError;
+      }
+
+      // Employee number: RPC also updates every copy (payroll, attendance, OOO, …)
+      const newNumber = editEmployeeNumber.trim().toUpperCase();
+      if (newNumber && newNumber !== (selectedUser.employee_id ?? '')) {
+        const { error: numError } = await supabase.rpc('set_employee_number', {
+          p_user_id: selectedUser.id,
+          p_new:     newNumber,
+        });
+        if (numError) throw numError;
       }
 
       // Update everything else in users_profile
@@ -654,6 +667,7 @@ const UserManagement = () => {
                                   onClick={() => {
                                     setSelectedUser(u);
                                     setEditEmail(u.email);
+                                    setEditEmployeeNumber(u.employee_id ?? '');
                                     setShowEmailConfirm(false);
                                     setShowEditModal(true);
                                     setActiveDropdown(null);
@@ -1001,7 +1015,24 @@ const UserManagement = () => {
                     placeholder="Doe"
                   />
                 </div>
-                
+
+                <div className="form-group">
+                  <label className="form-label">Employee Number</label>
+                  <input
+                    type="text"
+                    className="form-input"
+                    value={editEmployeeNumber}
+                    onChange={(e) => setEditEmployeeNumber(e.target.value.toUpperCase())}
+                    placeholder="FKF000000"
+                    maxLength={20}
+                  />
+                  {editEmployeeNumber.trim() && editEmployeeNumber.trim().toUpperCase() !== (selectedUser.employee_id ?? '') && (
+                    <small style={{ color: '#f59e0b', marginTop: 4, display: 'block' }}>
+                      ⚠️ Changes the number on their profile and on every record that carries it (payroll, attendance, OOO).
+                    </small>
+                  )}
+                </div>
+
                 <div className="form-group">
                   <label className="form-label">Email / Login Address</label>
                   <input

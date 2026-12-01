@@ -168,7 +168,7 @@ export function computeArrearsTax(
     const rules = rulesFor(month);
     if (!rules) { errors.push(`No PAYE rates on record for ${month}`); continue; }
     // SHIF and Housing Levy charged on the arrears are deductible for months under the Dec 2024 rules
-    const deductible = basis !== 'secondary' && month >= STATUTORY_DEDUCTIBLE_FROM ? money(share * (sha + ahl)) : 0;
+    const deductible = month >= STATUTORY_DEDUCTIBLE_FROM ? money(share * (sha + ahl)) : 0;
     const base = baseFor(month);
     if (base == null) {
       missing.push(month);

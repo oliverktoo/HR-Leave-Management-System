@@ -90,10 +90,11 @@ describe('extra PAYE', () => {
     expect(r.extraPaye).toBe(1_793.75);
   });
 
-  test('secondary employment: flat 35% on the share, no deductions', () => {
+  test('secondary employment: flat 35% on the share after SHIF and Housing Levy', () => {
+    // 10,000 − 4.25% = 9,575 × 35% = 3,351.25
     const r = computeArrearsTax([{ description: 'X', amount: 10_000, from: '2026-07', to: '2026-07' }],
       flat(50_000), { paymentMonth: '2026-11', basis: 'secondary' });
-    expect(r.extraPaye).toBe(3_500);
+    expect(r.extraPaye).toBe(3_351.25);
   });
 
   test('unknown original pay for a month blocks the result', () => {
