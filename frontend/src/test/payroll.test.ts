@@ -10,7 +10,8 @@ import { vi, describe, expect, test } from 'vitest';
 vi.mock('../lib/supabaseClient', () => ({ supabase: {} }));
 
 import {
-  computeHousingLevy, computeNSSF, computePAYE, computePayrollLine, computeSHA, payrollDays,
+  computeHousingLevy, computeNSSF, computePAYE, computePayrollLine, computeSHA, payrollDays, payrollRunCsv,
+  type PayrollLine,
   type PayrollSettings,
 } from '../services/payrollService';
 
@@ -388,5 +389,43 @@ describe('amounts are kept to the cent', () => {
     // 100,000 × 20/21 = 95,238.095… → 95,238.10
     const l = computePayrollLine(employee({ basic_salary: 100_000 }), SETTINGS, [], 1, 21, {}, PERIOD);
     expect(l.gross_pay).toBe(95_238.1);
+  });
+});
+
+describe('downloading a run (CSV)', () => {
+  const asLine = (over: Partial<Parameters<typeof computePayrollLine>[0]>, name: string, extra: Record<string, unknown> = {}) => ({
+    ...computePayrollLine(employee(over), SETTINGS, [], 0, 21, {}, PERIOD),
+    days_worked: 21, profile: { first_name: name, last_name: 'Test', kra_pin: 'A000000000X' }, ...extra,
+  }) as unknown as PayrollLine;
+  const run = { pay_period_year: 2026, pay_period_month: 11, status: 'draft', working_days_in_period: 21 } as const;
+  const lines = [
+    asLine({ basic_salary: 100_000, employee_id: 'FKF1' }, 'Alpha'),
+    asLine({ basic_salary: 50_000, allowances: { airtime: 3_000 }, employee_id: 'FKF2' }, 'Beta'),
+  ];
+  const csv = payrollRunCsv(lines, run);
+  const rows = csv.replace('﻿', '').split('\n');
+  const head = rows[3].split(',');
+
+  test('marked as a draft, with the period', () => {
+    expect(rows[0]).toBe('FKF Payroll — November 2026');
+    expect(rows[1]).toMatch(/^Status: DRAFT — not approved/);
+  });
+
+  test('allowances get their own column; all-zero optional columns are left out', () => {
+    expect(head).toContain('Airtime');
+    expect(head).toContain('Net pay');
+    expect(head).not.toContain('Overtime');
+    expect(head).not.toContain('Severance');
+  });
+
+  test('one row per employee, amounts to the cent, and a totals row', () => {
+    expect(rows).toHaveLength(4 + 2 + 1);
+    const col = (r: string, h: string) => r.split(',')[head.indexOf(h)];
+    expect(col(rows[4], 'PAYE')).toBe('19308.35');
+    expect(col(rows[5], 'Airtime')).toBe('3000.00');
+    const total = rows[6];
+    expect(col(total, 'Employee No')).toBe('TOTAL');
+    expect(col(total, 'Gross pay')).toBe('153000.00');
+    expect(Number(col(total, 'Net pay'))).toBeCloseTo(lines[0].net_pay + lines[1].net_pay, 2);
   });
 });

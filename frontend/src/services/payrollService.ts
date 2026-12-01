@@ -1527,6 +1527,94 @@ export function generateBankFile(lines: PayrollLine[], runLabel: string): string
   return csvLines.join('\r\n');
 }
 
+/**
+ * The whole run as a spreadsheet (CSV, opens in Excel): one row per employee
+ * with every earning and deduction, then a totals row. Works for any status —
+ * a draft is labelled as such. Columns that are zero for everyone are left out
+ * (except the core ones), and each allowance gets its own column.
+ */
+export function payrollRunCsv(lines: PayrollLine[], run: Pick<PayrollRun, 'pay_period_year' | 'pay_period_month' | 'status' | 'working_days_in_period'>): string {
+  const n = (v: unknown) => Number(v) || 0;
+  const sumArr = (a?: Array<{ amount: number }> | null) => (a ?? []).reduce((s, x) => s + n(x.amount), 0);
+  const allowanceKeys = [...new Set(lines.flatMap(l => Object.keys(l.allowances ?? {})))].sort();
+  const label = (k: string) => k.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+
+  type Col = { head: string; get: (l: PayrollLine) => string | number; money?: boolean; core?: boolean };
+  const text = (head: string, get: (l: PayrollLine) => string | number | null | undefined): Col =>
+    ({ head, get: l => get(l) ?? '', core: true });
+  const amt = (head: string, get: (l: PayrollLine) => unknown, core = false): Col =>
+    ({ head, get: l => n(get(l)), money: true, core });
+
+  const cols: Col[] = [
+    text('Employee No', l => l.employee_id),
+    text('Name', l => `${l.profile?.first_name ?? ''} ${l.profile?.last_name ?? ''}`.trim()),
+    text('KRA PIN', l => l.profile?.kra_pin),
+    text('NSSF No', l => l.profile?.nssf_number),
+    text('Bank', l => l.profile?.bank_name),
+    text('Account No', l => l.profile?.bank_account_number),
+    text('Tax basis', l => l.tax_basis === 'secondary' ? 'Secondary' : l.tax_basis === 'non_resident' ? 'Non-resident' : 'Resident'),
+    text('Days paid', l => l.days_worked ?? run.working_days_in_period ?? ''),
+    text('Days present', l => l.att_tracked ? `${n(l.att_present_days)} / ${n(l.att_scheduled_days)}` : ''),
+    text('Hours clocked', l => l.att_tracked ? money(n(l.att_hours_clocked)) : ''),
+    amt('Basic salary', l => l.basic_salary, true),
+    ...allowanceKeys.map(k => amt(label(k), l => (l.allowances ?? {})[k])),
+    amt('Overtime', l => l.overtime_amount),
+    amt('Bonus', l => l.bonus_amount),
+    amt('Acting allowance', l => l.acting_allowance),
+    amt('Per diem', l => l.per_diem_amount),
+    amt('Other variable pay', l => sumArr(l.other_variable_pay)),
+    amt('Salary arrears', l => l.arrears_amount),
+    amt('Leave pay', l => l.leave_pay),
+    amt('Notice pay', l => l.notice_pay),
+    amt('Severance', l => l.severance_pay),
+    amt('Gratuity', l => l.gratuity_amount),
+    amt('Compensation', l => l.compensation_amount),
+    amt('Gross pay', l => l.gross_pay, true),
+    amt('NSSF Tier I', l => l.nssf_tier1, true),
+    amt('NSSF Tier II', l => l.nssf_tier2, true),
+    amt('SHIF', l => l.sha_amount, true),
+    amt('Housing Levy', l => l.housing_levy_employee, true),
+    amt('Taxable pay', l => l.taxable_income, true),
+    amt('PAYE before relief', l => l.paye_before_relief, true),
+    amt('Personal relief', l => l.personal_relief, true),
+    amt('Insurance relief', l => l.insurance_relief),
+    amt('PAYE', l => l.paye_amount, true),
+    amt('HELB', l => l.helb_amount),
+    amt('SACCO contribution', l => l.sacco_contribution),
+    amt('SACCO loan', l => l.sacco_loan_repayment),
+    amt('Medical premium', l => l.medical_premium),
+    amt('Supplementary pension', l => l.supplementary_pension),
+    amt('Salary advance', l => l.salary_advance_recovery),
+    amt('Court deduction', l => l.court_deduction_amount),
+    amt('Other deductions', l => sumArr(l.other_deductions)),
+    amt('Total deductions', l => l.total_deductions, true),
+    amt('Net pay', l => l.net_pay, true),
+    amt('Employer NSSF', l => l.nssf_employer, true),
+    amt('Employer Housing Levy', l => l.housing_levy_employer, true),
+  ].filter(c => c.core || lines.some(l => n(c.get(l)) !== 0));
+
+  const cell = (v: unknown) => {
+    const s = v == null ? '' : String(v);
+    return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  };
+  const fmt = (c: Col, v: string | number) => c.money ? n(v).toFixed(2) : v;
+  const row = (vals: unknown[]) => vals.map(cell).join(',');
+
+  const period = `${monthName(run.pay_period_month)} ${run.pay_period_year}`;
+  const state = run.status === 'draft' ? 'DRAFT — not approved' : run.status.replace(/_/g, ' ').toUpperCase();
+  const totals = cols.map((c, i) => i === 0 ? 'TOTAL' : i === 1 ? `${lines.length} employees`
+    : c.money ? money(lines.reduce((s, l) => s + n(c.get(l)), 0)).toFixed(2) : '');
+
+  return '﻿' + [  // BOM so Excel reads the dashes/currency text as UTF-8
+    row([`FKF Payroll — ${period}`]),
+    row([`Status: ${state}`, `Working days: ${run.working_days_in_period ?? ''}`, `Downloaded: ${new Date().toLocaleString('en-KE')}`]),
+    '',
+    row(cols.map(c => c.head)),
+    ...lines.map(l => row(cols.map(c => fmt(c, c.get(l))))),
+    row(totals),
+  ].join('\n');
+}
+
 export function downloadCSV(content: string, filename: string): void {
   const blob = new Blob([content], { type: 'text/csv;charset=utf-8;' });
   const url  = URL.createObjectURL(blob);

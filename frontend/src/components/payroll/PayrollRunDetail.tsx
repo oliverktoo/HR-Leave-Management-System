@@ -13,6 +13,7 @@ import {
   generateBankFile,
   setPayslipsReleased,
   downloadCSV,
+  payrollRunCsv,
   openPayslip,
   PayrollRun,
   PayrollLine,
@@ -420,6 +421,13 @@ export function PayrollRunDetail() {
     finally { setActionLoading(false); }
   }
 
+  function handleDownloadRun() {
+    if (!run) return;
+    const stamp = `${run.pay_period_year}_${String(run.pay_period_month).padStart(2, '0')}`;
+    const tag = run.status === 'draft' ? '_DRAFT' : `_${run.status}`;
+    downloadCSV(payrollRunCsv(lines, run), `FKF_Payroll_${stamp}${tag}.csv`);
+  }
+
   function handleDownloadBankFile() {
     if (!run) return;
     const csv = generateBankFile(lines, `${monthName(run.pay_period_month)} ${run.pay_period_year}`);
@@ -489,6 +497,14 @@ export function PayrollRunDetail() {
             {isDraft && canAct && (
               <button className="btn btn-outline" onClick={handleRecompute} disabled={actionLoading}>
                 {actionLoading ? 'Computing…' : '↻ Recompute'}
+              </button>
+            )}
+
+            {/* Whole run as a spreadsheet — any status, drafts included */}
+            {canAct && lines.length > 0 && (
+              <button className="btn btn-outline" onClick={handleDownloadRun}
+                title="Every employee's earnings and deductions, with totals (opens in Excel)">
+                ⬇ Download{isDraft ? ' draft' : ''}
               </button>
             )}
 
