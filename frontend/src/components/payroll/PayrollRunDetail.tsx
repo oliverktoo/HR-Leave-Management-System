@@ -27,6 +27,7 @@ import {
 } from '../../services/payrollService';
 import { RemoveLineModal } from './RemoveLineModal';
 import { AttendanceModal } from './AttendanceModal';
+import { FloatingScrollX } from '../FloatingScrollX';
 import { useAuth } from '../../hooks/useAuth';
 import { AdminSidebar } from '../admin/AdminSidebar';
 import NotificationBell from '../notifications/NotificationBell';
@@ -610,7 +611,7 @@ export function PayrollRunDetail() {
             <input className="form-control" style={{ maxWidth: 240 }} placeholder="Search employee…"
               value={search} onChange={e => setSearch(e.target.value)} />
           </div>
-          <div className="table-container">
+          <FloatingScrollX>
             <table className="data-table">
               <thead>
                 <tr>
@@ -731,7 +732,7 @@ export function PayrollRunDetail() {
                 })}
               </tbody>
             </table>
-          </div>
+          </FloatingScrollX>
         </div>
 
         {/* ── Employees removed from this run ── */}
