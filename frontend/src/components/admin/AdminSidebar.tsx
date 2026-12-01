@@ -191,6 +191,7 @@ export const AdminSidebar = ({ isOpen = false, onClose: _onClose, onNavigate }: 
             { path: '/payroll/analytics',      icon: '📈', label: 'Analytics' },
             { path: '/payroll/exports',        icon: '📤', label: 'KRA & Exports' },
             { path: '/payroll/remittances',    icon: '🏦', label: 'Remittances' },
+            { path: '/payroll/consultants',    icon: '🤝', label: 'Consultants' },
             { path: '/payroll/salary-changes', icon: '📝', label: 'Salary Change Log' },
           ]
         },
@@ -440,6 +441,7 @@ export const AdminSidebar = ({ isOpen = false, onClose: _onClose, onNavigate }: 
           { path: '/payroll/exports',         icon: '📤', label: 'KRA & Exports' },
           { path: '/payroll/analytics',       icon: '📈', label: 'Analytics' },
           { path: '/payroll/remittances',     icon: '🏦', label: 'Remittances' },
+          { path: '/payroll/consultants',     icon: '🤝', label: 'Consultants' },
           { path: '/payroll/salary-changes',  icon: '📝', label: 'Salary Change Log' },
           { path: '/payroll/ghost-check',     icon: '👻', label: 'Ghost Worker Check' },
         ]},
@@ -551,6 +553,7 @@ export const AdminSidebar = ({ isOpen = false, onClose: _onClose, onNavigate }: 
             { path: '/payroll/exports',        icon: '📤', label: 'KRA & Exports' },
             { path: '/payroll/analytics',      icon: '📈', label: 'Analytics' },
             { path: '/payroll/remittances',    icon: '🏦', label: 'Remittances' },
+            { path: '/payroll/consultants',    icon: '🤝', label: 'Consultants' },
             { path: '/payroll/salary-changes', icon: '📝', label: 'Salary Change Log' },
             { path: '/payroll/ghost-check',    icon: '👻', label: 'Ghost Worker Check' },
           ]

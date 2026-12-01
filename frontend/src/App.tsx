@@ -131,6 +131,7 @@ const PayrollApprovals = lazy(() => import('./components/payroll/PayrollApproval
 const PayrollAnalytics = lazy(() => import('./components/payroll/PayrollAnalytics').then(m => ({ default: m.PayrollAnalytics })));
 const GhostWorkerCheck = lazy(() => import('./components/payroll/GhostWorkerCheck').then(m => ({ default: m.GhostWorkerCheck })));
 const SalaryChangeLog = lazy(() => import('./components/payroll/SalaryChangeLog').then(m => ({ default: m.SalaryChangeLog })));
+const ConsultantPayments = lazy(() => import('./components/payroll/ConsultantPayments').then(m => ({ default: m.ConsultantPayments })));
 const RemittancesOverview = lazy(() => import('./components/payroll/RemittancesOverview').then(m => ({ default: m.RemittancesOverview })));
 
 // Staff Cards
@@ -807,6 +808,14 @@ function App() {
             element={
               <ProtectedRoute allowedRoles={['hr_admin', 'super_admin', 'finance']}>
                 <RemittancesOverview />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/payroll/consultants"
+            element={
+              <ProtectedRoute allowedRoles={['hr_admin', 'super_admin', 'finance']}>
+                <ConsultantPayments />
               </ProtectedRoute>
             }
           />
