@@ -16,10 +16,39 @@ const NotificationCenter = ({ isOpen, onClose }) => {
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState('all'); // all, unread, read
 
+  function handleRealtimeUpdate(payload) {
+    if (payload.eventType === 'INSERT') {
+      // New notification - add to top of list
+      setNotifications(prev => [payload.new, ...prev]);
+    } else if (payload.eventType === 'UPDATE') {
+      // Updated notification - update in list
+      setNotifications(prev =>
+        prev.map(n => n.id === payload.new.id ? payload.new : n)
+      );
+    } else if (payload.eventType === 'DELETE') {
+      // Deleted notification - remove from list
+      setNotifications(prev =>
+        prev.filter(n => n.id !== payload.old.id)
+      );
+    }
+  };
+
+  async function loadNotifications() {
+    setLoading(true);
+    const { data, error } = await getNotifications(user.id, 50);
+    
+    if (error) {
+      console.error('Failed to load notifications:', error);
+    } else {
+      setNotifications(data || []);
+    }
+    setLoading(false);
+  }
+
   useEffect(() => {
     if (isOpen && user) {
       loadNotifications();
-      
+
       // Subscribe to realtime changes when panel is open
       const channel = supabase
         .channel('notifications_panel')
@@ -43,35 +72,6 @@ const NotificationCenter = ({ isOpen, onClose }) => {
       };
     }
   }, [isOpen, user]);
-
-  const handleRealtimeUpdate = (payload) => {
-    if (payload.eventType === 'INSERT') {
-      // New notification - add to top of list
-      setNotifications(prev => [payload.new, ...prev]);
-    } else if (payload.eventType === 'UPDATE') {
-      // Updated notification - update in list
-      setNotifications(prev =>
-        prev.map(n => n.id === payload.new.id ? payload.new : n)
-      );
-    } else if (payload.eventType === 'DELETE') {
-      // Deleted notification - remove from list
-      setNotifications(prev =>
-        prev.filter(n => n.id !== payload.old.id)
-      );
-    }
-  };
-
-  const loadNotifications = async () => {
-    setLoading(true);
-    const { data, error } = await getNotifications(user.id, 50);
-    
-    if (error) {
-      console.error('Failed to load notifications:', error);
-    } else {
-      setNotifications(data || []);
-    }
-    setLoading(false);
-  };
 
   const handleMarkAsRead = async (notificationId) => {
     const { error } = await markNotificationAsRead(notificationId);

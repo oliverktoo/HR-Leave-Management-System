@@ -15,24 +15,7 @@ export const Dashboard = () => {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [showClockInReminder, setShowClockInReminder] = useState(false);
 
-  useEffect(() => {
-    loadDashboardData();
-    checkClockInStatus();
-
-    // Listen for leave request updates
-    const handleLeaveRequestUpdate = () => {
-      console.log('Leave request updated, refreshing employee dashboard...');
-      loadDashboardData();
-    };
-
-    window.addEventListener('leaveRequestUpdated', handleLeaveRequestUpdate);
-
-    return () => {
-      window.removeEventListener('leaveRequestUpdated', handleLeaveRequestUpdate);
-    };
-  }, [profile?.id]);
-
-  const checkClockInStatus = async () => {
+  async function checkClockInStatus() {
     if (!profile?.id) return;
     // Only show for non-admin roles (employees and drivers need to clock in)
     const adminRoles = ['super_admin', 'hr_admin'];
@@ -56,7 +39,7 @@ export const Dashboard = () => {
     setShowClockInReminder(false);
   };
 
-  const loadDashboardData = async () => {
+  async function loadDashboardData() {
     if (!profile?.id) return;
 
     setLoading(true);
@@ -68,7 +51,24 @@ export const Dashboard = () => {
     if (balancesResult.data) setBalances(balancesResult.data);
     if (requestsResult.data) setRecentRequests(requestsResult.data.slice(0, 5));
     setLoading(false);
-  };
+  }
+
+  useEffect(() => {
+    loadDashboardData();
+    checkClockInStatus();
+
+    // Listen for leave request updates
+    const handleLeaveRequestUpdate = () => {
+      console.log('Leave request updated, refreshing employee dashboard...');
+      loadDashboardData();
+    };
+
+    window.addEventListener('leaveRequestUpdated', handleLeaveRequestUpdate);
+
+    return () => {
+      window.removeEventListener('leaveRequestUpdated', handleLeaveRequestUpdate);
+    };
+  }, [profile?.id]);
 
   const handleSignOut = async () => {
     await signOut();

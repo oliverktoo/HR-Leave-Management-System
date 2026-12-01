@@ -10,10 +10,15 @@ const NotificationBell = () => {
   const [unreadCount, setUnreadCount] = useState(0);
   const [isOpen, setIsOpen] = useState(false);
 
+  async function loadUnreadCount() {
+    const { count } = await getUnreadCount(user.id);
+    setUnreadCount(count || 0);
+  }
+
   useEffect(() => {
     if (user) {
       loadUnreadCount();
-      
+
       // Subscribe to realtime changes
       const channel = supabase
         .channel('notifications_changes')
@@ -37,11 +42,6 @@ const NotificationBell = () => {
       };
     }
   }, [user]);
-
-  const loadUnreadCount = async () => {
-    const { count } = await getUnreadCount(user.id);
-    setUnreadCount(count || 0);
-  };
 
   const handleBellClick = () => {
     setIsOpen(!isOpen);
