@@ -681,6 +681,18 @@ export const StaffAttendance = () => {
                       </div>
                     )}
 
+                    {(() => {   // migration 097: seen away from the office while signed in as Office
+                      const open = sessions.find(s => !s.ended_at && s.mode === 'office' && s.away_since);
+                      if (!open) return null;
+                      return (
+                        <div style={{ padding: '0.75rem 1rem', background: '#fffbeb', border: '1px solid #fde68a', borderRadius: '0.5rem', color: '#92400e', fontSize: '0.9rem' }}>
+                          <strong>You seem to have left the office</strong> at {formatTime(open.away_since!).slice(0, 5)} but you're still signed in.
+                          {' '}If you've left, sign out. If you're working elsewhere, sign out and sign in again as Field.
+                          {open.away_flagged && ' Your HOD has been asked to confirm today\'s hours.'}
+                        </div>
+                      );
+                    })()}
+
                     {sessions.length > 0 && (
                       <div style={{ padding: '0.75rem 1rem', backgroundColor: 'var(--gray-50)', borderRadius: '0.5rem' }}>
                         <span style={{ fontWeight: 500, color: 'var(--gray-700)', display: 'block', marginBottom: '0.4rem' }}>Today's sessions</span>

@@ -166,6 +166,11 @@ export function WhosWhere() {
                                 lng={open ? last.start_lng : (last.end_lng ?? last.start_lng)}
                                 accuracy={open ? last.start_accuracy : (last.end_accuracy ?? last.start_accuracy)}
                                 title={open ? 'Where they signed in' : 'Where they signed out'} />
+                              {open && last.mode === 'office' && last.away_since && (
+                                <span style={{ color: '#b45309', fontWeight: 600, fontSize: '0.75rem' }}>
+                                  ⚠ seen away since {new Date(last.away_since).toLocaleTimeString('en-GB', { timeZone: 'Africa/Nairobi', hour: '2-digit', minute: '2-digit' })}
+                                </span>
+                              )}
                               <button type="button" onClick={() => setOpenMaps(openMaps === r.user_id ? null : r.user_id)}
                                 style={{ background: 'none', border: 'none', padding: 0, color: 'var(--gray-500)', fontSize: '0.72rem', cursor: 'pointer', textDecoration: 'underline' }}>
                                 {openMaps === r.user_id ? 'hide sessions' : `${mine.length} session${mine.length === 1 ? '' : 's'}`}

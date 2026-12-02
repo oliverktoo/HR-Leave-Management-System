@@ -1,53 +1,82 @@
-import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
-import { lazy, Suspense, useEffect } from 'react';
+import { BrowserRouter as Router, Routes, Route, Navigate, useNavigate } from 'react-router-dom';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { AuthProvider, useAuth } from './hooks/useAuth';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { LoadingScreen } from './components/LoadingScreen';
 import ErrorBoundary from './components/ErrorBoundary';
 import { MobileStatus } from './components/mobile/MobileStatus';
 import { Capacitor } from '@capacitor/core';
-import { pingPresenceIfAtOffice } from './services/attendanceService';
+import { pingPresenceIfAtOffice, sendPresence } from './services/attendanceService';
 import { supabase } from './lib/supabaseClient';
 
-// Runs app-wide so presence pings continue even when user navigates away from the attendance page.
+const ASK_EVERY_MS = 2 * 3600_000;   // "Still at the office?" when there is no location
+
+// Runs app-wide while someone is signed in as Office (migration 097): every 10
+// minutes it sends the phone's position and the server decides whether they are
+// still at the office. With no location it asks "Still at the office?" every 2 hours.
 function PresencePingManager() {
   const { user } = useAuth();
+  const navigate = useNavigate();
+  const [ask, setAsk] = useState<string | null>(null);   // open session id to ask about
 
   useEffect(() => {
     if (!user) return;
 
     const runPing = async () => {
       try {
-        // Check if there's an open attendance record today before pinging
-        const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Nairobi' });
-        const { data: record } = await supabase
-          .from('attendance_records')
-          .select('id, check_out_time')
-          .eq('user_id', user.id)
-          .eq('date', today)
-          .maybeSingle();
+        const { data: open } = await supabase.from('attendance_sessions')
+          .select('id, mode').eq('user_id', user.id).is('ended_at', null).maybeSingle();
+        if (!open || open.mode !== 'office') return;   // only Office sessions are checked
 
-        if (!record || record.check_out_time) return; // not checked in or already out
-
-        // On web: skip if location permission not already granted (don't prompt)
+        // On web, don't trigger a permission prompt in the background
+        let canLocate = true;
         if (!Capacitor.isNativePlatform() && 'permissions' in navigator) {
           const status = await navigator.permissions.query({ name: 'geolocation' });
-          if (status.state !== 'granted') return;
+          canLocate = status.state === 'granted';
         }
+        const result = canLocate ? await pingPresenceIfAtOffice() : { state: 'no_location' as const };
 
-        await pingPresenceIfAtOffice();
+        if (result.state === 'no_location') {
+          const key = `presence-asked-${open.id}`;
+          let last = 0;
+          try { last = Number(localStorage.getItem(key)) || 0; } catch { /* storage blocked */ }
+          if (Date.now() - last >= ASK_EVERY_MS) {
+            try { localStorage.setItem(key, String(Date.now())); } catch { /* storage blocked */ }
+            setAsk(open.id);
+          }
+        }
       } catch {
         // silent — never block the user
       }
     };
 
-    // Delay first ping by 2 minutes, then every 10 minutes
+    // First check after 2 minutes, then every 10 minutes
     const firstPing = setTimeout(runPing, 2 * 60 * 1000);
     const interval = setInterval(runPing, 10 * 60 * 1000);
     return () => { clearTimeout(firstPing); clearInterval(interval); };
   }, [user]);
 
-  return null;
+  if (!ask) return null;
+  return (
+    <div className="modal-overlay" style={{ zIndex: 1200 }}>
+      <div className="modal" style={{ maxWidth: 400, width: '92vw', padding: '1.5rem', background: 'var(--white)', borderRadius: 14 }}>
+        <h3 style={{ margin: '0 0 0.5rem' }}>Still at the office?</h3>
+        <p style={{ margin: '0 0 1rem', color: 'var(--gray-600)', fontSize: '0.9rem' }}>
+          You're signed in as Office, but we can't see your location. Turn on location for this app so we don't have to ask.
+        </p>
+        <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+          <button className="btn btn-primary" style={{ flex: 1 }}
+            onClick={async () => { setAsk(null); try { await sendPresence(null); } catch { /* ignore */ } }}>
+            Yes, I'm here
+          </button>
+          <button className="btn btn-outline" style={{ flex: 1 }}
+            onClick={() => { setAsk(null); navigate('/attendance'); }}>
+            I've left — sign out
+          </button>
+        </div>
+      </div>
+    </div>
+  );
 }
 
 // Lazy load components for better performance

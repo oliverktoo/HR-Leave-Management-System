@@ -37,6 +37,19 @@ export function SessionLocations({ sessions }: { sessions: SessionLocation[] | u
           <MapLink lat={s.start_lat} lng={s.start_lng} accuracy={s.start_accuracy} label="📍 in" title="Where they signed in" />
           <MapLink lat={s.end_lat} lng={s.end_lng} accuracy={s.end_accuracy} label="📍 out" title="Where they signed out" />
           {s.distance_m != null && <span style={{ color: '#94a3b8' }}>{km(s.distance_m)} from office</span>}
+          {s.mode === 'office' && s.last_seen_at && (
+            <span style={{ color: '#059669' }}>last seen at the office {hhmm(s.last_seen_at)}</span>
+          )}
+          {s.away_since && (
+            <span style={{ color: '#b45309', fontWeight: 600 }}>
+              ⚠ away since {hhmm(s.away_since)}{s.away_distance_m != null ? ` (${km(s.away_distance_m)})` : ''}{' '}
+              <MapLink lat={s.away_lat} lng={s.away_lng} label="📍" title="Where they were seen away from the office" />
+            </span>
+          )}
+          {!s.away_since && s.away_flagged && <span style={{ color: '#b45309' }}>⚠ was away from the office while signed in</span>}
+          {s.confirmed_no_location_at && (
+            <span style={{ color: '#94a3b8' }}>said "still at the office" without location at {hhmm(s.confirmed_no_location_at)}</span>
+          )}
         </div>
       ))}
     </div>

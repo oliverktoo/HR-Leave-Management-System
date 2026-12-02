@@ -2,9 +2,8 @@
 import { supabase } from '../lib/supabaseClient';
 import { Capacitor } from '@capacitor/core';
 import { locationService } from './locationService';
-import { geofencingService } from './geofencingService';
 import { offlineStorage } from './offlineStorageService';
-import { loadAllGeofenceConfigs, loadMinGPSAccuracy } from '../config/geofenceConfig';
+import { loadAllGeofenceConfigs } from '../config/geofenceConfig';
 
 export interface AttendanceRecord {
   id: string;
@@ -181,100 +180,28 @@ export const mobileCheckIn = async (checkInData?: CheckInData) => {
   }
 };
 
-// Update office presence timestamp (called directly when already confirmed at office)
-export const updateOfficePresence = async () => {
-  try {
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return { success: false };
+// ─── Presence check (migration 097) ─────────────────────────────────────────
+// While signed in, the app reports where the phone is; the SERVER decides
+// whether that is at the office, notes "last seen at the office", and flags a
+// session after 30 minutes away. With no location, pass null after the person
+// answers "Still at the office? — Yes".
+export type PresenceState = 'at_office' | 'away' | 'inconclusive' | 'confirmed_no_location' | 'not_office' | 'not_signed_in' | 'no_location';
+export interface PresenceResult { state: PresenceState; away_since?: string; flagged?: boolean; minutes_left?: number; office?: string }
 
-    const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Nairobi' });
-
-    const { error } = await supabase.rpc('update_last_office_presence', {
-      p_user_id: user.id,
-      p_date: today
-    });
-
-    if (error) {
-      console.error('Error updating office presence:', error);
-      return { success: false, error };
-    }
-
-    return { success: true };
-  } catch (error) {
-    console.error('Error updating office presence:', error);
-    return { success: false, error };
-  }
+export const sendPresence = async (location: DeviceLocation | null): Promise<PresenceResult> => {
+  const { data, error } = await supabase.rpc('attendance_presence_ping', {
+    p_lat: location?.lat ?? null, p_lng: location?.lng ?? null, p_accuracy: location?.accuracy ?? null,
+  });
+  if (error) throw error;
+  return data as PresenceResult;
 };
 
-// ─── Presence ping (web + native) ────────────────────────────────────────────
-// Called every 10 minutes while the employee has an open attendance record.
-// Checks geofence; if at office, updates last_office_presence. Also flags
-// presence gaps on still-open records via flag_presence_gaps() RPC.
-// Returns whether the employee was confirmed at the office.
-export const pingPresenceIfAtOffice = async (): Promise<{
-  atOffice: boolean;
-  officeName?: string;
-  flaggedGap?: boolean;
-}> => {
-  try {
-    // First check if the user has an open record today
-    const { data: todayRec } = await getTodayAttendance();
-    if (!todayRec || todayRec.check_out_time) {
-      // No open record — nothing to ping
-      return { atOffice: false };
-    }
-
-    let isAtOffice = false;
-    let officeName: string | undefined;
-
-    if (Capacitor.isNativePlatform()) {
-      const check = await geofencingService.checkIfAtOffice();
-      isAtOffice = check.isAtOffice;
-      officeName = check.office?.name;
-    } else if (navigator.geolocation) {
-      // Web path: get browser GPS, check all office geofences
-      const coords = await new Promise<GeolocationCoordinates | null>((resolve) => {
-        navigator.geolocation.getCurrentPosition(
-          (pos) => resolve(pos.coords),
-          () => resolve(null),
-          { timeout: 15000, enableHighAccuracy: true }
-        );
-      });
-
-      if (coords) {
-        const minAccuracy = await loadMinGPSAccuracy();
-        if (coords.accuracy <= minAccuracy) {
-          const offices = await loadAllGeofenceConfigs();
-          for (const office of offices) {
-            const dist = locationService.calculateDistance(
-              coords.latitude, coords.longitude,
-              office.latitude, office.longitude
-            );
-            if (dist <= office.radius) {
-              isAtOffice = true;
-              officeName = office.name;
-              break;
-            }
-          }
-        }
-      }
-    }
-
-    if (isAtOffice) {
-      await updateOfficePresence();
-    }
-
-    // Flag presence gaps on all open records (RPC checks >30min stale presence)
-    let flaggedGap = false;
-    const { error: flagErr } = await supabase.rpc('flag_presence_gaps');
-    if (flagErr) console.warn('flag_presence_gaps error:', flagErr.message);
-    else flaggedGap = !isAtOffice; // if not at office, a gap may have been flagged
-
-    return { atOffice: isAtOffice, officeName, flaggedGap };
-  } catch (error) {
-    console.error('Presence ping error:', error);
-    return { atOffice: false };
-  }
+/** Every 10 minutes while the app is open: send the position if we can get it.
+ *  Returns 'no_location' (nothing sent) when there is none — the caller may then ask "Still at the office?". */
+export const pingPresenceIfAtOffice = async (): Promise<PresenceResult> => {
+  const { location } = await getDeviceLocation();
+  if (!location) return { state: 'no_location' };
+  return sendPresence(location);
 };
 
 // ─── Late departure check ─────────────────────────────────────────────────────
@@ -443,6 +370,8 @@ export interface AttendanceSession {
   needs_review: boolean;
   review_decision: 'approved' | 'rejected' | null;
   end_away: boolean | null;
+  away_since?: string | null;      // migration 097: seen away from the office while signed in
+  away_flagged?: boolean;
 }
 
 /** My sessions today (migration 088): office / field / remote, in order. */
@@ -451,7 +380,7 @@ export const getTodaySessions = async (): Promise<AttendanceSession[]> => {
   if (!user) return [];
   const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Nairobi' });
   const { data, error } = await supabase.from('attendance_sessions')
-    .select('id, mode, place, started_at, ended_at, needs_review, review_decision, end_away')
+    .select('id, mode, place, started_at, ended_at, needs_review, review_decision, end_away, away_since, away_flagged')
     .eq('user_id', user.id).eq('date', today).order('started_at');
   if (error) return [];   // before migration 088 the table does not exist
   return (data as AttendanceSession[]) || [];
@@ -464,6 +393,8 @@ export interface SessionLocation {
   start_lat: number | null; start_lng: number | null; start_accuracy: number | null;
   end_lat: number | null; end_lng: number | null; end_accuracy: number | null;
   distance_m: number | null; needs_review: boolean; review_decision: 'approved' | 'rejected' | null;
+  last_seen_at?: string | null; away_since?: string | null; away_lat?: number | null; away_lng?: number | null;
+  away_distance_m?: number | null; away_flagged?: boolean; confirmed_no_location_at?: string | null;
 }
 
 /** Sessions (with GPS) for a set of day records. RLS: HODs see their department, HR everyone. */
@@ -473,7 +404,8 @@ export const getSessionsForRecords = async (recordIds: string[]): Promise<Record
   for (let i = 0; i < recordIds.length; i += 150) {          // keep the URL short
     const { data, error } = await supabase.from('attendance_sessions')
       .select('id, record_id, user_id, date, mode, place, started_at, ended_at, start_lat, start_lng, start_accuracy, ' +
-              'end_lat, end_lng, end_accuracy, distance_m, needs_review, review_decision')
+              'end_lat, end_lng, end_accuracy, distance_m, needs_review, review_decision, last_seen_at, away_since, ' +
+            'away_lat, away_lng, away_distance_m, away_flagged, confirmed_no_location_at')
       .in('record_id', recordIds.slice(i, i + 150)).order('started_at');
     if (error) return out;   // before migration 088 the table does not exist
     for (const s of (data as unknown as SessionLocation[]) || []) (out[s.record_id] ??= []).push(s);
@@ -485,7 +417,8 @@ export const getSessionsForRecords = async (recordIds: string[]): Promise<Record
 export const getSessionsForDate = async (date: string): Promise<Record<string, SessionLocation[]>> => {
   const { data, error } = await supabase.from('attendance_sessions')
     .select('id, record_id, user_id, date, mode, place, started_at, ended_at, start_lat, start_lng, start_accuracy, ' +
-            'end_lat, end_lng, end_accuracy, distance_m, needs_review, review_decision')
+            'end_lat, end_lng, end_accuracy, distance_m, needs_review, review_decision, last_seen_at, away_since, ' +
+            'away_lat, away_lng, away_distance_m, away_flagged, confirmed_no_location_at')
     .eq('date', date).order('started_at');
   if (error) return {};
   const out: Record<string, SessionLocation[]> = {};
