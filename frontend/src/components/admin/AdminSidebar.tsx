@@ -144,7 +144,6 @@ export const AdminSidebar = ({ isOpen = false, onClose: _onClose, onNavigate }: 
             { path: '/admin/attendance',            icon: '🕐', label: 'Attendance Records' },
             { path: '/admin/attendance/reports',    icon: '📥', label: 'Monthly Reports' },
             { path: '/attendance/missed-checkouts', icon: '⚠️', label: 'Missed Checkouts' },
-            { path: '/attendance/review',           icon: '🕔', label: 'Attendance Review' },
             { path: '/admin/rota',        icon: '🗓️', label: 'Shift Roster' },
             { path: '/admin/overtime',    icon: '⏱️', label: 'Overtime Requests' },
             { path: '/admin/recruitment', icon: '🔍', label: 'Recruitment' },
@@ -251,7 +250,6 @@ export const AdminSidebar = ({ isOpen = false, onClose: _onClose, onNavigate }: 
             { path: '/admin/attendance',            icon: '📋', label: 'Staff Attendance' },
             { path: '/admin/attendance/reports',    icon: '📥', label: 'Monthly Reports' },
             { path: '/attendance/missed-checkouts', icon: '⚠️', label: 'Missed Checkouts' },
-            { path: '/attendance/review',           icon: '🕔', label: 'Attendance Review' },
             { path: '/admin/overtime',              icon: '⏱️', label: 'Overtime Requests' },
           ]
         },
@@ -515,6 +513,7 @@ export const AdminSidebar = ({ isOpen = false, onClose: _onClose, onNavigate }: 
             { path: '/admin/attendance/dashboard', icon: '📡', label: 'Live Dashboard' },
             { path: '/admin/attendance', icon: '📊', label: 'Records' },
             { path: '/admin/attendance/reports',   icon: '📥', label: 'Monthly Reports' },
+            { path: '/attendance/review', icon: '🕔', label: 'Attendance Review' },
             { path: '/admin/rota', icon: '🗓️', label: 'Shift Roster' },
             { path: '/admin/overtime', icon: '⏱️', label: 'Overtime Requests' },
             { path: '/admin/geofence', icon: '📍', label: 'Office Locations' },
