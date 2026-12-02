@@ -30,11 +30,15 @@ const iso = (d: Date) => d.toISOString().slice(0, 10);
 const today = () => iso(new Date(Date.now() + 3 * 3600_000));   // Nairobi date
 const plusDays = (n: number) => iso(new Date(Date.now() + 3 * 3600_000 + n * 86400_000));
 
-interface PlanInput { type?: string; start: string; end?: string; dest?: string; abroad?: boolean; pdDays?: number; pdRate?: number; cost?: number }
+interface PlanInput { type?: string; start: string; end?: string; dest?: string; abroad?: boolean; cost?: number }
 const submit = (uid: string, p: PlanInput) => asUser(db, uid, (tx) => tx.query<Row>(
-  `SELECT * FROM away_plan_submit($1, $2, $3, $4, 'Official business', $5, NULL, NULL, $6, $7, $8)`,
+  `SELECT * FROM away_plan_submit($1, $2, $3, $4, 'Official business', $5, NULL, NULL, $6)`,
   [p.type ?? 'official_assignment', p.start, p.end ?? p.start, p.dest ?? 'Kasarani', p.abroad ?? false,
-   p.pdDays ?? 0, p.pdRate ?? 0, p.cost ?? 0])).then(r => r.rows[0]);
+   p.cost ?? 0])).then(r => r.rows[0]);
+// HR sets per diem: an activity from the rates list, or a custom rate
+const setPD = (uid: string, id: unknown, rateId: string | null, days: number, rate: number | null = null) =>
+  asUser(db, uid, (tx) => tx.query<Row>(`SELECT * FROM away_plan_set_per_diem($1, $2, $3, $4)`, [id, rateId, days, rate]))
+    .then(r => r.rows[0]);
 const decide = (uid: string, id: unknown, approve: boolean, comments: string | null = null,
                 extra: { days?: number; rate?: number; viaPayroll?: boolean } = {}) =>
   asUser(db, uid, (tx) => tx.query<Row>(`SELECT * FROM away_plan_decide($1, $2, $3, $4, $5, $6)`,
@@ -54,7 +58,7 @@ beforeAll(async () => {
     'setup_attendance_system.sql', '037_attendance_rota.sql']);
   await db.exec(STUBS);
   for (const m of ['087_attendance_server_authority.sql', '088_attendance_sessions.sql',
-                   '089_attendance_review_hr_fallback.sql', '090_away_plans.sql']) await db.exec(migration(m));
+                   '089_attendance_review_hr_fallback.sql', '090_away_plans.sql', '091_per_diem_by_hr.sql']) await db.exec(migration(m));
   const dept = async (name: string) => (await db.query<{ id: string }>(`INSERT INTO departments (name) VALUES ($1) RETURNING id`, [name])).rows[0].id;
   comms = await dept('Communications');
   const other = await dept('Competitions');
@@ -88,15 +92,18 @@ describe('who approves', () => {
     expect((await decide(hr, p.id, true)).status).toBe('hr_approved');
   });
 
-  test('per diem or abroad: HOD, HR, then Finance, who may correct the per diem', async () => {
-    const p = await submit(emp2, { type: 'official_travel', start: plusDays(20), end: plusDays(22), dest: 'Kisumu', pdDays: 3, pdRate: 6000 });
-    expect(p.approval_tier).toBe('hod_hr_finance');
+  test('per diem (set by HR) or abroad: HOD, HR, then Finance, who may correct the per diem', async () => {
+    let p = await submit(emp2, { type: 'official_travel', start: plusDays(20), end: plusDays(22), dest: 'Kisumu' });
+    expect(p.approval_tier).toBe('hod_hr');
+    p = await setPD(hr, p.id, null, 3, 6000);
+    expect([p.approval_tier, p.per_diem_status, p.per_diem_activity]).toEqual(['hod_hr_finance', 'awaiting_finance', 'Custom rate']);
+    expect(await notes(emp2, 'Per diem set by HR')).toHaveLength(1);
     await decide(hod, p.id, true);
     await expect(decide(finance, p.id, true)).rejects.toThrow(/waiting for HR/);
     expect((await decide(hr, p.id, true)).status).toBe('awaiting_finance');
     expect(await notes(finance, 'Away plan to approve (Finance)')).toHaveLength(1);
     const done = await decide(finance, p.id, true, null, { days: 2, rate: 5000 });
-    expect([done.status, Number(done.per_diem_days), Number(done.per_diem_rate)]).toEqual(['hr_approved', 2, 5000]);
+    expect([done.status, done.per_diem_status, Number(done.per_diem_days), Number(done.per_diem_rate)]).toEqual(['hr_approved', 'approved', 2, 5000]);
     const abroad = await submit(emp3, { start: plusDays(30), dest: 'Kampala', abroad: true });
     expect(abroad.approval_tier).toBe('hod_hr_finance');
   });
@@ -130,10 +137,8 @@ describe('rules for submitting', () => {
     await expect(submit(emp3, { type: 'emergency', start: plusDays(-5) })).rejects.toThrow(/within 3 days/);
   });
 
-  test('no overlapping plans; per diem days within the plan', async () => {
+  test('no overlapping plans', async () => {
     await expect(submit(emp, { start: plusDays(11) })).rejects.toThrow(/already have an away plan/);
-    await expect(submit(emp, { start: plusDays(60), pdDays: 3, pdRate: 1000 })).rejects.toThrow(/cannot be more than the 1 day/);
-    await expect(submit(emp, { start: plusDays(60), pdDays: 1 })).rejects.toThrow(/both the number of days and the rate/);
   });
 
   test('no direct writes; you can cancel your own plan', async () => {
@@ -174,12 +179,16 @@ describe('team events', () => {
     expect(await status(mine)).toBe('cancelled');
   });
 
-  test('an event with per diem waits for Finance only', async () => {
-    const id = (await asUser(db, hod, (tx) => tx.query<{ id: string }>(
+  test('only HR sets an event per diem; such an event waits for Finance only', async () => {
+    await expect(asUser(db, hod, (tx) => tx.query(
+      `SELECT away_event_save(NULL, 'Coaching clinic', 'training', $1, $2, 'Mombasa', NULL, false, 4000, $3)`,
+      [plusDays(100), plusDays(102), [emp3]]))).rejects.toThrow(/Per diem is set by HR/);
+    const id = (await asUser(db, hr, (tx) => tx.query<{ id: string }>(
       `SELECT away_event_save(NULL, 'Coaching clinic', 'training', $1, $2, 'Mombasa', NULL, false, 4000, $3) AS id`,
       [plusDays(100), plusDays(102), [emp3]]))).rows[0].id;
     const p = (await db.query<Row>(`SELECT id, status, per_diem_days FROM ooo_requests WHERE assignment_id = $1`, [id])).rows[0];
     expect([p.status, Number(p.per_diem_days)]).toEqual(['awaiting_finance', 3]);
+    expect((await toDecide(finance)).map(r => r.id)).toContain(p.id);
     expect((await decide(finance, p.id, true)).status).toBe('hr_approved');
   });
 });
@@ -226,7 +235,8 @@ describe('per diem into payroll', () => {
   test('only HR computes payroll; per diem marked "paid separately" stays out', async () => {
     const run = (await db.query<{ id: string }>(`SELECT id FROM payroll_runs WHERE status = 'draft' LIMIT 1`)).rows[0].id;
     await expect(asUser(db, finance, (tx) => tx.query(`SELECT * FROM claim_payroll_per_diem($1)`, [run]))).rejects.toThrow(/Only HR/);
-    const p = await submit(emp, { type: 'official_travel', start: plusDays(5), end: plusDays(6), dest: 'Eldoret', pdDays: 2, pdRate: 3000 });
+    const p = await submit(emp, { type: 'official_travel', start: plusDays(5), end: plusDays(6), dest: 'Eldoret' });
+    await setPD(hr, p.id, null, 2, 3000);
     await decide(hod, p.id, true); await decide(hr, p.id, true);
     expect((await decide(finance, p.id, true, 'Paid in cash', { viaPayroll: false })).per_diem_via_payroll).toBe(false);
     const end = new Date(plusDays(6));
@@ -250,5 +260,66 @@ describe('per diem into payroll', () => {
     expect(held).toBe(0);
     const again = (await asUser(db, hr, (tx) => tx.query<Row>(`SELECT * FROM claim_payroll_per_diem($1)`, [run]))).rows;
     expect(again.find(r => r.user_id === emp3)).toBeUndefined();
+  });
+});
+
+describe('HR sets per diem from the rates list', () => {
+  let rateId: string;
+  test('only HR keeps the rates list; everyone can read it', async () => {
+    await expect(asUser(db, emp, (tx) => tx.query(
+      `INSERT INTO per_diem_rates (activity, rate) VALUES ('Match commissioner', 5000)`))).rejects.toThrow(/row-level security|permission/);
+    rateId = (await asUser(db, hr, (tx) => tx.query<{ id: string }>(
+      `INSERT INTO per_diem_rates (activity, rate) VALUES ('Match commissioner', 5000) RETURNING id`))).rows[0].id;
+    const seen = (await asUser(db, emp, (tx) => tx.query<Row>(`SELECT activity, rate FROM per_diem_rates`))).rows;
+    expect(seen.map(r => [r.activity, Number(r.rate)])).toEqual([['Match commissioner', 5000]]);
+  });
+
+  test('staff cannot set per diem; HR cannot exceed the plan days or set their own', async () => {
+    const p = await submit(emp, { start: plusDays(120) });
+    await expect(setPD(emp, p.id, rateId, 1)).rejects.toThrow(/Only HR sets per diem/);
+    await expect(setPD(hr, p.id, rateId, 2)).rejects.toThrow(/cannot be more than the 1 day/);
+    const mine = await submit(hr, { start: plusDays(120) });
+    await expect(setPD(hr, mine.id, rateId, 1)).rejects.toThrow(/Another HR person/);
+  });
+
+  test('added after the HOD approved a 1-day plan: plan stays approved, Finance confirms the per diem, then payroll pays it', async () => {
+    const p = await submit(emp3, { start: plusDays(130), dest: 'Machakos' });
+    await decide(hod, p.id, true);
+    const set = await setPD(hr, p.id, rateId, 1);
+    expect([set.status, set.per_diem_status, set.per_diem_activity, Number(set.per_diem_rate)])
+      .toEqual(['hr_approved', 'awaiting_finance', 'Match commissioner', 5000]);
+    expect(await notes(finance, 'Per diem to approve (Finance)')).toHaveLength(1);
+
+    const end = new Date(plusDays(130));
+    await db.query(`UPDATE payroll_runs SET status = 'approved' WHERE status = 'draft'`);
+    const run = (await db.query<{ id: string }>(`INSERT INTO payroll_runs (pay_period_year, pay_period_month, status) VALUES ($1, $2, 'draft') RETURNING id`,
+      [end.getUTCFullYear() + 5, end.getUTCMonth() + 1])).rows[0].id;
+    // claims, then tells whether this plan is in the run
+    const claim = async () => { await asUser(db, hr, (tx) => tx.query(`SELECT * FROM claim_payroll_per_diem($1)`, [run]));
+      return (await db.query<{ r: string | null }>(`SELECT per_diem_run_id r FROM ooo_requests WHERE id = $1`, [p.id])).rows[0].r; };
+    expect(await claim()).toBeNull();                    // not until Finance approves
+
+    expect((await toDecide(finance)).find(r => r.id === p.id)?.my_step).toBe('finance');
+    const ok = await decide(finance, p.id, true);
+    expect([ok.status, ok.per_diem_status]).toEqual(['hr_approved', 'approved']);
+    expect(await notes(emp3, 'Per diem approved')).toHaveLength(1);
+    expect(await claim()).toBe(run);
+  });
+
+  test('Finance declining only the per diem keeps the plan approved', async () => {
+    const p = await submit(emp2, { start: plusDays(140) });
+    await decide(hod, p.id, true);
+    await setPD(hr, p.id, rateId, 1);
+    const no = await decide(finance, p.id, false, 'Not a per diem activity');
+    expect([no.status, no.per_diem_status]).toEqual(['hr_approved', 'rejected']);
+  });
+
+  test('removing per diem from a plan waiting only for Finance approves it', async () => {
+    const p = await submit(emp, { type: 'training', start: plusDays(150), end: plusDays(151) });
+    await setPD(hr, p.id, rateId, 2);
+    await decide(hod, p.id, true);
+    expect((await decide(hr, p.id, true)).status).toBe('awaiting_finance');
+    const cleared = await setPD(hr, p.id, null, 0);
+    expect([cleared.status, cleared.per_diem_status]).toEqual(['hr_approved', 'none']);
   });
 });

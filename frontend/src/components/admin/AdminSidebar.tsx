@@ -527,6 +527,7 @@ export const AdminSidebar = ({ isOpen = false, onClose: _onClose, onNavigate }: 
             { path: '/admin/geofence', icon: '📍', label: 'Office Locations' },
             { path: '/attendance/ooo/assignments', icon: '📋', label: 'Team Events' },
             { path: '/attendance/ooo/approvals', icon: '📤', label: 'Away Approvals' },
+            { path: '/attendance/per-diem', icon: '💳', label: 'Per Diem' },
             { path: '/attendance/field/assignments',    icon: '📍', label: 'Field Assignments' },
             { path: '/attendance/field/supervisor',    icon: '👁️', label: 'Supervisor View' },
             { path: '/attendance/selfie-verification', icon: '🔍', label: 'Selfie Verification' },

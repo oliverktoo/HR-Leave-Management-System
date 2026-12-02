@@ -7,8 +7,8 @@ import { supabase } from '../../lib/supabaseClient';
 import { useAuth } from '../../hooks/useAuth';
 import { errorMessage } from '../../utils/errorMessage';
 import {
-  getTeamEvents, saveTeamEvent, cancelTeamEvent, AWAY_TYPES, awayTypeLabel, dateRange, kes,
-  STATUS_INFO, type AwayType, type TeamEvent,
+  getTeamEvents, saveTeamEvent, cancelTeamEvent, getPerDiemRates, AWAY_TYPES, awayTypeLabel, dateRange, kes,
+  STATUS_INFO, type AwayType, type TeamEvent, type PerDiemRate,
 } from '../../services/awayPlanService';
 
 interface Person { id: string; first_name: string; last_name: string; employee_id: string | null; department_id: string | null }
@@ -22,6 +22,7 @@ export function TeamEvents() {
   const isHr = ['hr_admin', 'super_admin'].includes(profile?.role ?? '') || profile?.secondary_role === 'hr_admin';
   const [events, setEvents] = useState<TeamEvent[]>([]);
   const [staff, setStaff] = useState<Person[]>([]);
+  const [rates, setRates] = useState<PerDiemRate[]>([]);
   const [form, setForm] = useState<Form | null>(null);
   const [search, setSearch] = useState('');
   const [error, setError] = useState('');
@@ -33,9 +34,10 @@ export function TeamEvents() {
     try {
       let q = supabase.from('users_profile').select('id, first_name, last_name, employee_id, department_id').eq('is_active', true).order('first_name');
       if (!isHr && profile?.department_id) q = q.eq('department_id', profile.department_id);
-      const [ev, st] = await Promise.all([getTeamEvents(), q]);
+      const [ev, st, rr] = await Promise.all([getTeamEvents(), q, isHr ? getPerDiemRates(true) : Promise.resolve([])]);
       if (st.error) throw st.error;
       setEvents(ev);
+      setRates(rr);
       setStaff((st.data as Person[]) || []);
       setError('');
     } catch (e: unknown) { setError(errorMessage(e)); }
@@ -86,7 +88,7 @@ export function TeamEvents() {
             <h1 style={{ margin: '0 0 0.35rem' }}>Team events</h1>
             <p style={{ color: '#64748b', margin: 0, maxWidth: 680 }}>
               Set up a match day, tournament, clinic or trip and pick who goes{isHr ? '' : ' from your department'}. Their away plans
-              are approved at once and they're notified. With per diem or travel abroad, Finance confirms the money first.
+              are approved at once and they're notified. Per diem is set by HR; with per diem or travel abroad, Finance confirms the money first.
             </p>
           </div>
           {!form && <button className="btn btn-primary" onClick={() => { setForm(blank()); setSearch(''); }}>＋ New team event</button>}
@@ -126,7 +128,20 @@ export function TeamEvents() {
               </div>
               <div>
                 <label style={label}>Per diem per day (KES)</label>
-                <input type="number" className="form-control" min={0} step={1} placeholder="0 = none" value={form.rate} onChange={e => setForm({ ...form, rate: e.target.value })} />
+                {isHr ? (
+                  <>
+                    <select className="form-control" style={{ marginBottom: 4 }} value=""
+                      onChange={e => { const r = rates.find(x => x.id === e.target.value); if (r) setForm({ ...form, rate: String(r.rate) }); }}>
+                      <option value="">Fill from rates list…</option>
+                      {rates.map(r => <option key={r.id} value={r.id}>{r.activity}{r.abroad ? ' (abroad)' : ''} — {kes(r.rate)}</option>)}
+                    </select>
+                    <input type="number" className="form-control" min={0} step={1} placeholder="0 = none" value={form.rate} onChange={e => setForm({ ...form, rate: e.target.value })} />
+                  </>
+                ) : (
+                  <div style={{ fontSize: '0.85rem', color: '#475569', paddingTop: 6 }}>
+                    {Number(form.rate) > 0 ? `${kes(Number(form.rate))}/day` : 'None'} <span style={{ color: '#94a3b8' }}>— set by HR</span>
+                  </div>
+                )}
               </div>
               <div style={{ gridColumn: '1 / -1' }}>
                 <label style={label}>Notes <span style={{ fontWeight: 400, color: '#94a3b8' }}>(optional)</span></label>

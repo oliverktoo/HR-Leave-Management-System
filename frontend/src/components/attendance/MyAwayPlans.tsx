@@ -5,7 +5,7 @@ import { AdminSidebar } from '../admin/AdminSidebar';
 import { errorMessage } from '../../utils/errorMessage';
 import {
   getMyAwayPlans, cancelAwayPlan, awayTypeLabel, dateRange, kes,
-  STATUS_INFO, TIER_STEPS, type AwayPlan,
+  STATUS_INFO, TIER_STEPS, PER_DIEM_STATUS, type AwayPlan,
 } from '../../services/awayPlanService';
 
 const today = () => new Date(Date.now() + 3 * 3600_000).toISOString().slice(0, 10);
@@ -88,8 +88,13 @@ export function MyAwayPlans() {
                       <td style={{ whiteSpace: 'nowrap', fontSize: '0.85rem' }}>
                         {Number(p.per_diem_days) > 0 ? <>{kes(p.per_diem_days * p.per_diem_rate)}
                           <div style={{ fontSize: '0.72rem', color: '#94a3b8' }}>
-                            {p.per_diem_days} × {kes(p.per_diem_rate)}{p.status === 'hr_approved' && (p.per_diem_via_payroll ? ' · via payroll' : ' · paid separately')}
-                          </div></> : '—'}
+                            {p.per_diem_days} × {kes(p.per_diem_rate)}{p.per_diem_activity ? ` · ${p.per_diem_activity}` : ''}
+                          </div>
+                          <div style={{ fontSize: '0.72rem', color: PER_DIEM_STATUS[p.per_diem_status ?? 'none'].color }}>
+                            {p.per_diem_status === 'approved'
+                              ? (p.per_diem_via_payroll ? 'Approved · paid with payroll' : 'Approved · paid separately')
+                              : PER_DIEM_STATUS[p.per_diem_status ?? 'none'].label.replace(/^./, c => c.toUpperCase())}
+                          </div></> : <span style={{ color: '#94a3b8', fontSize: '0.8rem' }}>— <div style={{ fontSize: '0.7rem' }}>set by HR if it applies</div></span>}
                       </td>
                       <td><span style={{ background: s.bg, color: s.color, borderRadius: 4, padding: '2px 8px', fontSize: '0.78rem', fontWeight: 600, whiteSpace: 'nowrap' }}>{s.label}</span></td>
                       <td><Steps p={p} /></td>

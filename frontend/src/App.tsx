@@ -88,6 +88,7 @@ const AwayPlanForm = lazy(() => import('./components/attendance/AwayPlanForm').t
 const MyAwayPlans = lazy(() => import('./components/attendance/MyAwayPlans').then(m => ({ default: m.MyAwayPlans })));
 const AwayApprovals = lazy(() => import('./components/attendance/AwayApprovals').then(m => ({ default: m.AwayApprovals })));
 const TeamEvents = lazy(() => import('./components/attendance/TeamEvents').then(m => ({ default: m.TeamEvents })));
+const PerDiem = lazy(() => import('./components/attendance/PerDiem').then(m => ({ default: m.PerDiem })));
 const FieldAssignmentManager = lazy(() => import('./components/attendance/FieldAssignmentManager').then(m => ({ default: m.FieldAssignmentManager })));
 const FieldClockIn = lazy(() => import('./components/attendance/FieldClockIn').then(m => ({ default: m.FieldClockIn })));
 const FieldSupervisorView = lazy(() => import('./components/attendance/FieldSupervisorView').then(m => ({ default: m.FieldSupervisorView })));
@@ -491,6 +492,14 @@ function App() {
             element={
               <ProtectedRoute allowedRoles={['hod', 'hr_admin', 'super_admin']}>
                 <TeamEvents />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/attendance/per-diem"
+            element={
+              <ProtectedRoute allowedRoles={['hr_admin', 'super_admin']}>
+                <PerDiem />
               </ProtectedRoute>
             }
           />

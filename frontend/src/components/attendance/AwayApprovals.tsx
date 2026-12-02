@@ -3,6 +3,7 @@
 // Finance sees plans with per diem, costs or travel abroad, and can correct
 // the per diem and choose how it's paid.
 import { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { AdminSidebar } from '../admin/AdminSidebar';
 import NotificationBell from '../notifications/NotificationBell';
 import { errorMessage } from '../../utils/errorMessage';
@@ -37,7 +38,8 @@ export function AwayApprovals() {
   async function decide(r: PlanToDecide, approve: boolean) {
     let comments: string | undefined;
     if (!approve) {
-      const reason = window.prompt(`Decline ${r.employee_name}'s plan (${r.destination}, ${dateRange(r.start_date, r.end_date)})? Reason:`, '');
+      const what = r.my_step === 'finance' && r.status === 'hr_approved' ? 'per diem (the plan stays approved)' : 'plan';
+      const reason = window.prompt(`Decline ${r.employee_name}'s ${what} — ${r.destination}, ${dateRange(r.start_date, r.end_date)}? Reason:`, '');
       if (reason === null) return;
       comments = reason;
     }
@@ -61,8 +63,8 @@ export function AwayApprovals() {
             <h1 style={{ margin: '0 0 0.35rem' }}>Away approvals</h1>
             <p style={{ color: '#64748b', margin: 0, maxWidth: 700 }}>
               Away plans waiting for you. One day in Kenya with no costs needs the HOD only; longer plans, travel and training
-              also need HR; anything abroad or with per diem or costs also needs Finance. HR decides for a HOD who is on leave,
-              for the HOD's own plans, and after 2 working days.
+              also need HR; anything abroad or with per diem or costs also needs Finance. HR sets any per diem (Per Diem page)
+              and decides for a HOD who is on leave, for the HOD's own plans, and after 2 working days.
             </p>
           </div>
           <NotificationBell />
@@ -120,11 +122,19 @@ export function AwayApprovals() {
                         ) : (
                           <>{pd > 0 ? <>{kes(pd)}<div style={{ fontSize: '0.72rem', color: '#94a3b8' }}>{r.per_diem_days} × {kes(r.per_diem_rate)}</div></> : '—'}</>
                         )}
+                        {r.per_diem_activity && <div style={{ fontSize: '0.72rem', color: '#64748b' }}>{r.per_diem_activity}</div>}
+                        {(r.my_step === 'hr' || r.my_step === 'hod_by_hr') && (
+                          <Link to={`/attendance/per-diem?plan=${r.id}`} style={{ fontSize: '0.75rem', display: 'inline-block', marginTop: 4 }}>
+                            {pd > 0 ? 'Change per diem' : '＋ Set per diem'}
+                          </Link>
+                        )}
                         {Number(r.estimated_cost) > 0 && <div style={{ fontSize: '0.75rem', color: '#475569', marginTop: 4 }}>Other costs: {kes(r.estimated_cost)}</div>}
                       </td>
                       <td style={{ fontSize: '0.8rem' }}>
                         <strong>{STEP_LABEL[r.my_step]}</strong>
-                        <div style={{ fontSize: '0.72rem', color: '#94a3b8' }}>{TIER_STEPS[r.approval_tier ?? 'hod_hr'].join(' → ')}</div>
+                        {r.my_step === 'finance' && r.status === 'hr_approved'
+                          ? <div style={{ fontSize: '0.72rem', color: '#b45309' }}>Per diem only — the plan is already approved</div>
+                          : <div style={{ fontSize: '0.72rem', color: '#94a3b8' }}>{TIER_STEPS[r.approval_tier ?? 'hod_hr'].join(' → ')}</div>}
                       </td>
                       <td>
                         <div style={{ display: 'flex', gap: '0.35rem' }}>

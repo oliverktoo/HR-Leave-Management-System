@@ -5,7 +5,7 @@ import { Link } from 'react-router-dom';
 import { AdminSidebar } from '../admin/AdminSidebar';
 import { errorMessage } from '../../utils/errorMessage';
 import {
-  AWAY_TYPES, TIER_STEPS, previewTier, submitAwayPlan, kes, dateRange,
+  AWAY_TYPES, TIER_STEPS, previewTier, submitAwayPlan, dateRange,
   type AwayType, type AwayPlan,
 } from '../../services/awayPlanService';
 
@@ -22,9 +22,6 @@ export function AwayPlanForm() {
   const [reason, setReason] = useState('');
   const [handover, setHandover] = useState('');
   const [contact, setContact] = useState('');
-  const [wantsPerDiem, setWantsPerDiem] = useState(false);
-  const [pdDays, setPdDays] = useState('');
-  const [pdRate, setPdRate] = useState('');
   const [cost, setCost] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -33,9 +30,8 @@ export function AwayPlanForm() {
   const minStart = type === 'emergency' ? addDays(today, -3) : today;
   const days = start && end && end >= start
     ? Math.round((new Date(end + 'T12:00:00Z').getTime() - new Date(start + 'T12:00:00Z').getTime()) / 86400_000) + 1 : 0;
-  const perDiem = wantsPerDiem ? (Number(pdDays) || 0) * (Number(pdRate) || 0) : 0;
-  const tier = useMemo(() => previewTier({ type, start, end, abroad, perDiem, cost: Number(cost) || 0 }),
-    [type, start, end, abroad, perDiem, cost]);
+  const tier = useMemo(() => previewTier({ type, start, end, abroad, cost: Number(cost) || 0 }),
+    [type, start, end, abroad, cost]);
 
   function pickType(t: AwayType) {
     setType(t);
@@ -51,8 +47,6 @@ export function AwayPlanForm() {
       const plan = await submitAwayPlan({
         type, start, end, destination: destination.trim(), reason: reason.trim(), abroad,
         handover, emergencyContact: contact,
-        perDiemDays: wantsPerDiem ? Number(pdDays) || 0 : 0,
-        perDiemRate: wantsPerDiem ? Number(pdRate) || 0 : 0,
         estimatedCost: Number(cost) || 0,
       });
       setDone(plan);
@@ -164,26 +158,10 @@ export function AwayPlanForm() {
           </div>
 
           <div style={{ border: '1px solid #e2e8f0', borderRadius: 8, padding: '0.75rem 1rem', marginBottom: '1rem' }}>
-            <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 600, fontSize: '0.9rem' }}>
-              <input type="checkbox" checked={wantsPerDiem} onChange={e => setWantsPerDiem(e.target.checked)} /> I need per diem
-            </label>
-            {wantsPerDiem && (
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '0.75rem', marginTop: '0.75rem' }}>
-                <div>
-                  <label style={label}>Days</label>
-                  <input type="number" className="form-control" min={0.5} step={0.5} max={days || undefined} value={pdDays}
-                    onChange={e => setPdDays(e.target.value)} />
-                </div>
-                <div>
-                  <label style={label}>Rate per day (KES)</label>
-                  <input type="number" className="form-control" min={0} step={1} value={pdRate} onChange={e => setPdRate(e.target.value)} />
-                </div>
-                <div style={{ alignSelf: 'end', paddingBottom: 8, fontWeight: 600 }}>{perDiem > 0 && kes(perDiem)}</div>
-              </div>
-            )}
-            <div style={{ marginTop: '0.75rem' }}>
-              <label style={label}>Other costs FKF will pay, estimate in KES <span style={{ fontWeight: 400, color: '#94a3b8' }}>(transport, accommodation — optional)</span></label>
-              <input type="number" className="form-control" style={{ maxWidth: 220 }} min={0} step={1} value={cost} onChange={e => setCost(e.target.value)} />
+            <label style={label}>Other costs FKF will pay, estimate in KES <span style={{ fontWeight: 400, color: '#94a3b8' }}>(transport, accommodation — optional)</span></label>
+            <input type="number" className="form-control" style={{ maxWidth: 220 }} min={0} step={1} value={cost} onChange={e => setCost(e.target.value)} />
+            <div style={{ fontSize: '0.78rem', color: '#64748b', marginTop: 6 }}>
+              Per diem is set by HR from FKF's rates for the activity — you don't need to ask for it. You'll be notified of the amount.
             </div>
           </div>
 
@@ -195,8 +173,8 @@ export function AwayPlanForm() {
             <div style={{ color: '#64748b', fontSize: '0.78rem', marginTop: 4 }}>
               {tier === 'hod' && 'One day in Kenya with no costs: your HOD only (HR is informed).'}
               {tier === 'hod_hr' && 'More than one day, travel or training: your HOD, then HR.'}
-              {tier === 'hod_hr_finance' && 'Outside Kenya, per diem or other costs: your HOD, HR, then Finance.'}
-              {' '}If your HOD is away, HR decides instead.
+              {tier === 'hod_hr_finance' && 'Outside Kenya or with other costs: your HOD, HR, then Finance.'}
+              {' '}If your HOD is away, HR decides instead. If HR adds per diem, Finance confirms it.
             </div>
           </div>
 

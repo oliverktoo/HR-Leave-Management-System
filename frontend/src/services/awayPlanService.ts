@@ -4,6 +4,7 @@ import { supabase } from '../lib/supabaseClient';
 
 export type AwayType = 'official_assignment' | 'official_travel' | 'training' | 'emergency' | 'other';
 export type AwayTier = 'hod' | 'hod_hr' | 'hod_hr_finance';
+export type PerDiemStatus = 'none' | 'awaiting_finance' | 'approved' | 'rejected';
 export type AwayStatus = 'pending' | 'hod_approved' | 'awaiting_finance' | 'hr_approved'
   | 'hod_rejected' | 'hr_rejected' | 'finance_rejected' | 'cancelled';
 
@@ -33,6 +34,9 @@ export interface AwayPlan {
   estimated_cost: number;
   per_diem_via_payroll: boolean;
   per_diem_run_id: string | null;
+  per_diem_status: PerDiemStatus;
+  per_diem_rate_id: string | null;
+  per_diem_activity: string | null;
   approval_tier: AwayTier | null;
   status: AwayStatus;
   is_retrospective: boolean;
@@ -44,7 +48,7 @@ export interface AwayPlan {
   finance_comments: string | null;
 }
 
-export interface PlanToDecide extends Omit<AwayPlan, 'per_diem_run_id' | 'assignment_id' | 'finance_comments'> {
+export interface PlanToDecide extends Omit<AwayPlan, 'per_diem_run_id' | 'assignment_id' | 'finance_comments' | 'per_diem_rate_id'> {
   employee_name: string;
   employee_no: string | null;
   department: string | null;
@@ -52,8 +56,8 @@ export interface PlanToDecide extends Omit<AwayPlan, 'per_diem_run_id' | 'assign
 }
 
 /** Mirrors the database rule (away_plan_tier) so the form can show who approves. */
-export function previewTier(p: { type: AwayType; start: string; end: string; abroad: boolean; perDiem: number; cost: number }): AwayTier {
-  if (p.abroad || p.perDiem > 0 || p.cost > 0) return 'hod_hr_finance';
+export function previewTier(p: { type: AwayType; start: string; end: string; abroad: boolean; cost: number }): AwayTier {
+  if (p.abroad || p.cost > 0) return 'hod_hr_finance';
   if ((p.end && p.start && p.end > p.start) || p.type === 'official_travel' || p.type === 'training') return 'hod_hr';
   return 'hod';
 }
@@ -87,14 +91,14 @@ export const dateRange = (a: string, b: string) => a === b ? dayLabel(a) : `${da
 
 export interface SubmitInput {
   type: AwayType; start: string; end: string; destination: string; reason: string; abroad: boolean;
-  handover?: string; emergencyContact?: string; perDiemDays?: number; perDiemRate?: number; estimatedCost?: number;
+  handover?: string; emergencyContact?: string; estimatedCost?: number;
 }
 
 export async function submitAwayPlan(i: SubmitInput): Promise<AwayPlan> {
   const { data, error } = await supabase.rpc('away_plan_submit', {
     p_type: i.type, p_start: i.start, p_end: i.end, p_destination: i.destination, p_reason: i.reason,
     p_abroad: i.abroad, p_handover: i.handover || null, p_emergency_contact: i.emergencyContact || null,
-    p_per_diem_days: i.perDiemDays || 0, p_per_diem_rate: i.perDiemRate || 0, p_estimated_cost: i.estimatedCost || 0,
+    p_estimated_cost: i.estimatedCost || 0,
   });
   if (error) throw error;
   return data as AwayPlan;
@@ -183,4 +187,53 @@ export async function saveTeamEvent(eventId: string | null, i: EventInput): Prom
 export async function cancelTeamEvent(eventId: string): Promise<void> {
   const { error } = await supabase.rpc('away_event_cancel', { p_event_id: eventId });
   if (error) throw error;
+}
+
+// ─── Per diem (set by HR, migration 091) ─────────────────────────────────────
+
+export const PER_DIEM_STATUS: Record<PerDiemStatus, { label: string; color: string }> = {
+  none:             { label: '',                          color: '#94a3b8' },
+  awaiting_finance: { label: 'waiting for Finance',       color: '#b45309' },
+  approved:         { label: 'approved by Finance',       color: '#059669' },
+  rejected:         { label: 'declined by Finance',       color: '#dc2626' },
+};
+
+export interface PerDiemRate { id: string; activity: string; abroad: boolean; rate: number; notes: string | null; is_active: boolean; updated_at: string }
+
+export async function getPerDiemRates(activeOnly = false): Promise<PerDiemRate[]> {
+  let q = supabase.from('per_diem_rates').select('*').order('abroad').order('activity');
+  if (activeOnly) q = q.eq('is_active', true);
+  const { data, error } = await q;
+  if (error) throw error;
+  return (data as PerDiemRate[]) || [];
+}
+
+export async function savePerDiemRate(r: { id?: string; activity: string; abroad: boolean; rate: number; notes?: string | null; is_active?: boolean }) {
+  const row = { activity: r.activity, abroad: r.abroad, rate: r.rate, notes: r.notes || null, is_active: r.is_active ?? true };
+  const { error } = r.id
+    ? await supabase.from('per_diem_rates').update(row).eq('id', r.id)
+    : await supabase.from('per_diem_rates').insert(row);
+  if (error) throw error;
+}
+
+export interface PlanForPerDiem {
+  id: string; user_id: string; employee_name: string; employee_no: string | null; department: string | null;
+  absence_type: AwayType; destination: string | null; abroad: boolean; start_date: string; end_date: string; total_days: number;
+  reason: string; status: AwayStatus; source: 'request' | 'team_event'; estimated_cost: number;
+  per_diem_days: number; per_diem_rate: number; per_diem_rate_id: string | null; per_diem_activity: string | null; per_diem_status: PerDiemStatus;
+}
+
+export async function getPlansForPerDiem(): Promise<PlanForPerDiem[]> {
+  const { data, error } = await supabase.rpc('away_plans_for_per_diem');
+  if (error) throw error;
+  return (data as PlanForPerDiem[]) || [];
+}
+
+/** HR: rateId = activity from the rates list (its rate unless rate given); no rateId = custom rate; days 0 removes. */
+export async function setPerDiem(planId: string, rateId: string | null, days: number, rate?: number | null): Promise<AwayPlan> {
+  const { data, error } = await supabase.rpc('away_plan_set_per_diem', {
+    p_id: planId, p_rate_id: rateId, p_days: days, p_rate: rate ?? null,
+  });
+  if (error) throw error;
+  return data as AwayPlan;
 }
