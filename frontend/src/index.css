@@ -4,6 +4,9 @@
 
 /* CSS Variables - Corporate Color Scheme */
 :root {
+  /* Surface for pop-ups/cards (was referenced but never defined → transparent) */
+  --white: #ffffff;
+
   /* Primary Blue Tones (Corporate) */
   --primary-50: #eff6ff;
   --primary-100: #dbeafe;
