@@ -83,12 +83,14 @@ export function PerDiem() {
   return (
     <div className="admin-layout">
       <AdminSidebar />
-      <div className="admin-main" style={{ padding: '2rem' }}>
-        <h1 style={{ margin: '0 0 0.35rem' }}>Per diem</h1>
-        <p style={{ color: '#64748b', margin: '0 0 1rem', maxWidth: 720 }}>
-          Staff don't ask for per diem. HR sets it on an away plan by choosing the activity from FKF's rates list (or a custom rate)
-          and the days. Finance confirms it, then payroll pays it with the next run (unless Finance marks it paid separately).
-        </p>
+      <div className="admin-main fx-page" style={{ maxWidth: 'none' }}>
+        <div className="fx-head">
+          <h1>Per diem</h1>
+          <p>
+            Staff don't ask for per diem. HR sets it on an away plan by choosing the activity from FKF's rates list (or a custom rate)
+            and the days. Finance confirms it, then payroll pays it with the next run (unless Finance marks it paid separately).
+          </p>
+        </div>
         {error && <div className="error-message" style={{ marginBottom: '1rem' }}>{error}</div>}
         {msg && <div style={{ background: '#ecfdf5', color: '#065f46', borderRadius: 8, padding: '0.6rem 1rem', marginBottom: '1rem' }}>{msg}</div>}
 
@@ -197,18 +199,35 @@ function RatesList({ rates, onSaved, onError }: { rates: PerDiemRate[]; onSaved:
         {!form && <button className="btn btn-sm btn-primary" onClick={() => setForm({ activity: '', abroad: false, rate: '', notes: '' })}>＋ Add rate</button>}
       </div>
       {form && (
-        <form onSubmit={save} style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'end', padding: '0 1rem 1rem' }}>
-          <div><label style={{ fontSize: '0.8rem', fontWeight: 600 }}>Activity</label>
-            <input className="form-control" required placeholder="e.g. Match commissioner" value={form.activity} onChange={e => setForm({ ...form, activity: e.target.value })} /></div>
-          <div><label style={{ fontSize: '0.8rem', fontWeight: 600 }}>Rate per day (KES)</label>
-            <input type="number" className="form-control" required min={0} step={1} style={{ width: 130 }} value={form.rate} onChange={e => setForm({ ...form, rate: e.target.value })} /></div>
-          <label style={{ display: 'flex', gap: 4, alignItems: 'center', fontSize: '0.85rem', paddingBottom: 8 }}>
-            <input type="checkbox" checked={form.abroad} onChange={e => setForm({ ...form, abroad: e.target.checked })} /> Abroad rate
-          </label>
-          <div style={{ flex: 1, minWidth: 180 }}><label style={{ fontSize: '0.8rem', fontWeight: 600 }}>Notes</label>
-            <input className="form-control" placeholder="Optional" value={form.notes} onChange={e => setForm({ ...form, notes: e.target.value })} /></div>
-          <button className="btn btn-primary" disabled={busy}>Save</button>
-          <button type="button" className="btn btn-outline" onClick={() => setForm(null)}>Close</button>
+        <form onSubmit={save} className="fx-section" style={{ margin: '0 1rem 1rem', background: 'var(--gray-50)' }}>
+          <h3 className="fx-section-title" style={{ fontSize: '0.95rem' }}>{form.id ? 'Edit rate' : 'New rate'}</h3>
+          <div className="fx-grid">
+            <div className="fx-field">
+              <label htmlFor="pd-activity">Activity</label>
+              <input id="pd-activity" className="form-control" required placeholder="e.g. Match commissioner" value={form.activity}
+                onChange={e => setForm({ ...form, activity: e.target.value })} />
+            </div>
+            <div className="fx-field">
+              <label htmlFor="pd-rate">Rate per day</label>
+              <div className="fx-input-prefix">
+                <span>KES</span>
+                <input id="pd-rate" type="number" className="form-control" required min={0} step={1} value={form.rate}
+                  onChange={e => setForm({ ...form, rate: e.target.value })} />
+              </div>
+            </div>
+            <div className="fx-field fx-full">
+              <label htmlFor="pd-notes">Notes <span className="fx-optional">(optional)</span></label>
+              <input id="pd-notes" className="form-control" placeholder="e.g. Board resolution of March 2026" value={form.notes}
+                onChange={e => setForm({ ...form, notes: e.target.value })} />
+              <label className="fx-check">
+                <input type="checkbox" checked={form.abroad} onChange={e => setForm({ ...form, abroad: e.target.checked })} /> This is the rate for travel abroad
+              </label>
+            </div>
+          </div>
+          <div className="fx-actions">
+            <button className="btn btn-primary" disabled={busy}>{busy ? 'Saving…' : 'Save rate'}</button>
+            <button type="button" className="btn btn-outline" onClick={() => setForm(null)}>Close</button>
+          </div>
         </form>
       )}
       <div className="table-container">

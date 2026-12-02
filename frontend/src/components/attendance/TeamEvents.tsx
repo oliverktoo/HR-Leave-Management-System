@@ -77,16 +77,17 @@ export function TeamEvents() {
   const toggle = (id: string) => form && setForm({ ...form, people: form.people.includes(id) ? form.people.filter(x => x !== id) : [...form.people, id] });
   const shown = staff.filter(s => s.id !== profile?.id)   // your own trip needs your own away plan
     .filter(s => !search || `${s.first_name} ${s.last_name} ${s.employee_id ?? ''}`.toLowerCase().includes(search.toLowerCase()));
-  const label: React.CSSProperties = { display: 'block', fontWeight: 600, fontSize: '0.85rem', marginBottom: 4 };
+  const eventDays = form && form.start && form.end && form.end >= form.start
+    ? Math.round((new Date(form.end + 'T12:00:00Z').getTime() - new Date(form.start + 'T12:00:00Z').getTime()) / 86400_000) + 1 : 0;
 
   return (
     <div className="admin-layout">
       <AdminSidebar />
-      <div className="admin-main" style={{ padding: '2rem' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '1rem', marginBottom: '1.25rem', flexWrap: 'wrap' }}>
+      <div className="admin-main fx-page">
+        <div className="fx-head" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '1rem', flexWrap: 'wrap' }}>
           <div>
-            <h1 style={{ margin: '0 0 0.35rem' }}>Team events</h1>
-            <p style={{ color: '#64748b', margin: 0, maxWidth: 680 }}>
+            <h1>Team events</h1>
+            <p>
               Set up a match day, tournament, clinic or trip and pick who goes{isHr ? '' : ' from your department'}. Their away plans
               are approved at once and they're notified. Per diem is set by HR; with per diem or travel abroad, Finance confirms the money first.
             </p>
@@ -97,82 +98,120 @@ export function TeamEvents() {
         {error && <div className="error-message" style={{ marginBottom: '1rem' }}>{error}</div>}
 
         {form && (
-          <form onSubmit={save} className="card" style={{ padding: '1.25rem', marginBottom: '1.25rem' }}>
-            <h2 className="card-title" style={{ marginTop: 0 }}>{form.id ? 'Change event' : 'New team event'}</h2>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '0.9rem' }}>
-              <div style={{ gridColumn: '1 / -1' }}>
-                <label style={label}>Name</label>
-                <input className="form-control" required placeholder="e.g. FKF Cup semi-finals" value={form.title} onChange={e => setForm({ ...form, title: e.target.value })} />
-              </div>
-              <div>
-                <label style={label}>Kind</label>
-                <select className="form-control" value={form.type} onChange={e => setForm({ ...form, type: e.target.value as AwayType })}>
-                  {AWAY_TYPES.filter(t => t.value !== 'emergency').map(t => <option key={t.value} value={t.value}>{t.label}</option>)}
-                </select>
-              </div>
-              <div>
-                <label style={label}>From</label>
-                <input type="date" className="form-control" required min={form.id ? undefined : today()} value={form.start}
-                  onChange={e => setForm({ ...form, start: e.target.value, end: form.end < e.target.value ? e.target.value : form.end })} />
-              </div>
-              <div>
-                <label style={label}>To</label>
-                <input type="date" className="form-control" required min={form.start} value={form.end} onChange={e => setForm({ ...form, end: e.target.value })} />
-              </div>
-              <div>
-                <label style={label}>Where</label>
-                <input className="form-control" required placeholder="e.g. Nyayo Stadium" value={form.location} onChange={e => setForm({ ...form, location: e.target.value })} />
-                <label style={{ display: 'flex', gap: 6, alignItems: 'center', fontSize: '0.8rem', marginTop: 4 }}>
-                  <input type="checkbox" checked={form.abroad} onChange={e => setForm({ ...form, abroad: e.target.checked })} /> Outside Kenya
-                </label>
-              </div>
-              <div>
-                <label style={label}>Per diem per day (KES)</label>
-                {isHr ? (
-                  <>
-                    <select className="form-control" style={{ marginBottom: 4 }} value=""
-                      onChange={e => { const r = rates.find(x => x.id === e.target.value); if (r) setForm({ ...form, rate: String(r.rate) }); }}>
-                      <option value="">Fill from rates list…</option>
-                      {rates.map(r => <option key={r.id} value={r.id}>{r.activity}{r.abroad ? ' (abroad)' : ''} — {kes(r.rate)}</option>)}
-                    </select>
-                    <input type="number" className="form-control" min={0} step={1} placeholder="0 = none" value={form.rate} onChange={e => setForm({ ...form, rate: e.target.value })} />
-                  </>
-                ) : (
-                  <div style={{ fontSize: '0.85rem', color: '#475569', paddingTop: 6 }}>
-                    {Number(form.rate) > 0 ? `${kes(Number(form.rate))}/day` : 'None'} <span style={{ color: '#94a3b8' }}>— set by HR</span>
+          <form onSubmit={save} className="fx-layout" style={{ marginBottom: '1.5rem' }}>
+            <div>
+              <section className="fx-section">
+                <h2 className="fx-section-title"><span className="fx-step">1</span>{form.id ? 'Change the event' : 'The event'}</h2>
+                <div className="fx-grid">
+                  <div className="fx-field fx-full">
+                    <label htmlFor="te-title">Name</label>
+                    <input id="te-title" className="form-control" required placeholder="e.g. FKF Cup semi-finals" value={form.title}
+                      onChange={e => setForm({ ...form, title: e.target.value })} />
                   </div>
+                  <div className="fx-field">
+                    <label htmlFor="te-type">Kind</label>
+                    <select id="te-type" className="form-control" value={form.type} onChange={e => setForm({ ...form, type: e.target.value as AwayType })}>
+                      {AWAY_TYPES.filter(t => t.value !== 'emergency').map(t => <option key={t.value} value={t.value}>{t.label}</option>)}
+                    </select>
+                  </div>
+                  <div className="fx-field">
+                    <label htmlFor="te-where">Where</label>
+                    <input id="te-where" className="form-control" required placeholder="e.g. Nyayo Stadium" value={form.location}
+                      onChange={e => setForm({ ...form, location: e.target.value })} />
+                  </div>
+                  <div className="fx-field">
+                    <label htmlFor="te-from">From</label>
+                    <input id="te-from" type="date" className="form-control" required min={form.id ? undefined : today()} value={form.start}
+                      onChange={e => setForm({ ...form, start: e.target.value, end: form.end < e.target.value ? e.target.value : form.end })} />
+                  </div>
+                  <div className="fx-field">
+                    <label htmlFor="te-to">To</label>
+                    <input id="te-to" type="date" className="form-control" required min={form.start} value={form.end}
+                      onChange={e => setForm({ ...form, end: e.target.value })} />
+                  </div>
+                  <div className="fx-field fx-full">
+                    <label className="fx-check" style={{ marginTop: 0 }}>
+                      <input type="checkbox" checked={form.abroad} onChange={e => setForm({ ...form, abroad: e.target.checked })} /> This is outside Kenya
+                    </label>
+                  </div>
+                  <div className="fx-field fx-full">
+                    <label htmlFor="te-notes">Notes <span className="fx-optional">(optional)</span></label>
+                    <textarea id="te-notes" className="form-control" rows={2} value={form.description}
+                      onChange={e => setForm({ ...form, description: e.target.value })} />
+                  </div>
+                </div>
+              </section>
+
+              <section className="fx-section">
+                <h2 className="fx-section-title"><span className="fx-step">2</span>Who goes <span className="fx-optional">({form.people.length} picked)</span></h2>
+                <input className="form-control" style={{ maxWidth: 320, marginBottom: '0.75rem' }} placeholder="Search staff…" value={search}
+                  onChange={e => setSearch(e.target.value)} />
+                <div className="fx-people">
+                  {shown.map(s => {
+                    const on = form.people.includes(s.id);
+                    return (
+                      <label key={s.id} className={`fx-person${on ? ' on' : ''}`}>
+                        <input type="checkbox" checked={on} onChange={() => toggle(s.id)} />
+                        {s.first_name} {s.last_name}
+                        <small>{s.employee_id}</small>
+                      </label>
+                    );
+                  })}
+                  {shown.length === 0 && <span style={{ color: 'var(--gray-400)', padding: '0.5rem' }}>No staff found.</span>}
+                </div>
+                <p className="fx-hint">Your own trip needs your own away plan, so you're not in this list.</p>
+              </section>
+
+              <section className="fx-section">
+                <h2 className="fx-section-title"><span className="fx-step">3</span>Per diem</h2>
+                {isHr ? (
+                  <div className="fx-grid">
+                    <div className="fx-field">
+                      <label htmlFor="te-rate-list">From the rates list</label>
+                      <select id="te-rate-list" className="form-control" value=""
+                        onChange={e => { const r = rates.find(x => x.id === e.target.value); if (r) setForm({ ...form, rate: String(r.rate) }); }}>
+                        <option value="">Choose an activity…</option>
+                        {rates.map(r => <option key={r.id} value={r.id}>{r.activity}{r.abroad ? ' (abroad)' : ''} — {kes(r.rate)}</option>)}
+                      </select>
+                    </div>
+                    <div className="fx-field">
+                      <label htmlFor="te-rate">Rate per day</label>
+                      <div className="fx-input-prefix">
+                        <span>KES</span>
+                        <input id="te-rate" type="number" className="form-control" min={0} step={1} placeholder="0 = none" value={form.rate}
+                          onChange={e => setForm({ ...form, rate: e.target.value })} />
+                      </div>
+                    </div>
+                  </div>
+                ) : (
+                  <p style={{ margin: 0, color: 'var(--gray-700)' }}>
+                    {Number(form.rate) > 0 ? `${kes(Number(form.rate))} per day` : 'None'} <span className="fx-optional">— set by HR</span>
+                  </p>
                 )}
-              </div>
-              <div style={{ gridColumn: '1 / -1' }}>
-                <label style={label}>Notes <span style={{ fontWeight: 400, color: '#94a3b8' }}>(optional)</span></label>
-                <input className="form-control" value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} />
-              </div>
+              </section>
             </div>
 
-            <div style={{ marginTop: '1rem' }}>
-              <label style={label}>Who goes ({form.people.length})</label>
-              <input className="form-control" style={{ maxWidth: 300, marginBottom: 8 }} placeholder="Search staff…" value={search} onChange={e => setSearch(e.target.value)} />
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 4, maxHeight: 260, overflowY: 'auto', border: '1px solid #e2e8f0', borderRadius: 8, padding: 8 }}>
-                {shown.map(s => (
-                  <label key={s.id} style={{ display: 'flex', gap: 6, alignItems: 'center', fontSize: '0.85rem', padding: '2px 4px' }}>
-                    <input type="checkbox" checked={form.people.includes(s.id)} onChange={() => toggle(s.id)} />
-                    {s.first_name} {s.last_name} <span style={{ color: '#94a3b8', fontSize: '0.72rem' }}>{s.employee_id}</span>
-                  </label>
-                ))}
-                {shown.length === 0 && <span style={{ color: '#94a3b8' }}>No staff found.</span>}
+            <aside className="fx-aside">
+              <div className="fx-summary">
+                <h3>Summary</h3>
+                <div className="fx-summary-row"><span>Event</span><span>{form.title.trim() || '—'}</span></div>
+                <div className="fx-summary-row"><span>Dates</span><span>{form.start && form.end ? dateRange(form.start, form.end) : '—'}</span></div>
+                <div className="fx-summary-row"><span>Days</span><span>{eventDays || '—'}</span></div>
+                <div className="fx-summary-row"><span>Where</span><span>{form.location.trim() || '—'}{form.abroad ? ' 🌍' : ''}</span></div>
+                <div className="fx-summary-row"><span>People</span><span>{form.people.length}</span></div>
+                {Number(form.rate) > 0 && (
+                  <div className="fx-summary-row"><span>Per diem total</span><span>{kes(form.people.length * Number(form.rate) * eventDays)}</span></div>
+                )}
+                <p className="fx-hint">
+                  Everyone picked is approved at once and notified.
+                  {(Number(form.rate) > 0 || form.abroad) && ' With per diem or travel abroad, Finance confirms first.'}
+                </p>
+                <button type="submit" className="btn btn-primary" disabled={busy} style={{ width: '100%', marginTop: '0.75rem', padding: '0.7rem' }}>
+                  {busy ? 'Saving…' : form.id ? 'Save changes' : 'Create event'}
+                </button>
+                <button type="button" className="btn btn-outline" style={{ width: '100%', marginTop: '0.5rem' }} onClick={() => setForm(null)}>Close</button>
               </div>
-            </div>
-
-            {Number(form.rate) > 0 && form.people.length > 0 && (
-              <p style={{ fontSize: '0.85rem', color: '#475569', margin: '0.75rem 0 0' }}>
-                Per diem: {form.people.length} × {kes(Number(form.rate))} × {Math.round((new Date(form.end).getTime() - new Date(form.start).getTime()) / 86400_000) + 1} day(s) — Finance confirms before it's paid.
-              </p>
-            )}
-
-            <div style={{ display: 'flex', gap: '0.5rem', marginTop: '1rem' }}>
-              <button type="submit" className="btn btn-primary" disabled={busy}>{busy ? 'Saving…' : form.id ? 'Save changes' : 'Create event'}</button>
-              <button type="button" className="btn btn-outline" onClick={() => setForm(null)}>Close</button>
-            </div>
+            </aside>
           </form>
         )}
 
