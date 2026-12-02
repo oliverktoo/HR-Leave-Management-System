@@ -51,6 +51,9 @@ export interface EmployeePayrollProfile {
   disability_exemption_expiry?: string | null;
   mortgage_interest_monthly?: number | null;
   post_retirement_medical_monthly?: number | null;
+  // Premiums the employee pays directly (certificate on file): relief only, never deducted (migration 093)
+  insurance_premium_self_paid?: number | null;
+  insurance_relief_note?: string | null;
   // Non-statutory deductions (SOP 6.4)
   sacco_contribution: number;
   sacco_loan_repayment: number;
@@ -479,6 +482,8 @@ export interface EmployeeTaxProfile {
   disability_exemption_expiry?: string | null;   // YYYY-MM-DD
   mortgage_interest_monthly?: number | null;
   post_retirement_medical_monthly?: number | null;
+  /** Premiums the employee pays directly: relief only, not deducted (migration 093). */
+  insurance_premium_self_paid?: number | null;
 }
 
 export interface ComputeOptions {
@@ -616,8 +621,10 @@ export function computePayrollLine(
     payeBeforeRelief = computePAYE(taxableIncome, settings.paye_bands, 0).payeBeforeRelief;
     // Reliefs are for residents only (KRA: non-residents get no personal relief)
     personalRelief = residency === 'resident' ? settings.paye_personal_relief : 0;
+    // Relief on premiums deducted here (medical_premium) and premiums the employee pays directly
+    const qualifyingPremiums = (profile.medical_premium || 0) + (profile.insurance_premium_self_paid || 0);
     insuranceRelief = residency === 'resident'
-      ? Math.min(money((profile.medical_premium || 0) * L.insurance_relief_rate), L.insurance_relief_cap_monthly)
+      ? Math.min(money(qualifyingPremiums * L.insurance_relief_rate), L.insurance_relief_cap_monthly)
       : 0;
   }
   const paye = sumMoney(Math.max(0, money(payeBeforeRelief - personalRelief - insuranceRelief)), arrearsPaye, terminalPaye);
@@ -701,7 +708,7 @@ export const PAYROLL_PROFILE_COLUMNS =
   'id, employee_id, basic_salary, allowances, helb_monthly_amount, ' +
   'sacco_contribution, sacco_loan_repayment, medical_premium, supplementary_pension, salary_advance_monthly_recovery, ' +
   'tax_residency, tax_employment_category, disability_exemption_cert_no, disability_exemption_expiry, ' +
-  'mortgage_interest_monthly, post_retirement_medical_monthly';
+  'mortgage_interest_monthly, post_retirement_medical_monthly, insurance_premium_self_paid';
 
 /** Map a users_profile row (PAYROLL_PROFILE_COLUMNS) to computePayrollLine's profile input. */
 export function toPayrollProfile(emp: Record<string, unknown>): Parameters<typeof computePayrollLine>[0] {
@@ -723,6 +730,7 @@ export function toPayrollProfile(emp: Record<string, unknown>): Parameters<typeo
     disability_exemption_expiry:     (emp.disability_exemption_expiry as string) ?? null,
     mortgage_interest_monthly:       num('mortgage_interest_monthly'),
     post_retirement_medical_monthly: num('post_retirement_medical_monthly'),
+    insurance_premium_self_paid:     num('insurance_premium_self_paid'),
   };
 }
 
@@ -1303,7 +1311,7 @@ export async function getEmployeePayrollProfiles(includeInactive = false): Promi
       'bank_name, bank_branch, bank_account_number, employment_type, ' +
       'basic_salary, allowances, salary_grade, payroll_active, attendance_tracked, ' +
       'tax_residency, tax_employment_category, disability_exemption_cert_no, disability_exemption_expiry, ' +
-      'mortgage_interest_monthly, post_retirement_medical_monthly'
+      'mortgage_interest_monthly, post_retirement_medical_monthly, insurance_premium_self_paid, insurance_relief_note'
     )
     .order('employee_id', { ascending: true });
   if (!includeInactive) query = query.eq('is_active', true);

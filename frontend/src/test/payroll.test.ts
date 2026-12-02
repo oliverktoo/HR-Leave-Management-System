@@ -124,6 +124,22 @@ describe('full payroll line', () => {
     expect(big.insurance_relief).toBe(5_000);
   });
 
+  test('premiums the employee pays themselves give relief but are not deducted from pay', () => {
+    // Two policies paid by direct debit: 3,008 + 5,013 = 8,021 a month
+    const base = computePayrollLine(employee({ basic_salary: 321_363 }), SETTINGS);
+    const own = computePayrollLine(employee({ basic_salary: 321_363, insurance_premium_self_paid: 8_021 }), SETTINGS);
+    expect(own.insurance_relief).toBe(1_203.15);
+    expect(own.medical_premium).toBe(0);
+    expect(own.paye_amount).toBeCloseTo(base.paye_amount - 1_203.15, 2);
+    expect(own.net_pay).toBeCloseTo(base.net_pay + 1_203.15, 2);
+    // combined with a premium deducted through payroll, still capped at 5,000
+    const both = computePayrollLine(employee({ basic_salary: 321_363, insurance_premium_self_paid: 8_021, medical_premium: 30_000 }), SETTINGS);
+    expect(both.insurance_relief).toBe(5_000);
+    // secondary employment: no relief
+    const sec = computePayrollLine(employee({ basic_salary: 321_363, insurance_premium_self_paid: 8_021, tax_employment_category: 'secondary' }), SETTINGS);
+    expect(sec.insurance_relief).toBe(0);
+  });
+
   test('unpaid days prorate fixed pay; variable pay is not prorated', () => {
     const l = computePayrollLine(employee({ basic_salary: 66_000 }), SETTINGS, [], 11, 22, { overtime_amount: 5_000 });
     expect(l.gross_pay).toBe(33_000 + 5_000);

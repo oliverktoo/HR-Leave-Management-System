@@ -73,6 +73,8 @@ export function EmployeePayrollProfiles() {
         disability_exemption_expiry:      editing.disability_exemption_expiry || null,
         mortgage_interest_monthly:        editing.mortgage_interest_monthly ?? 0,
         post_retirement_medical_monthly:  editing.post_retirement_medical_monthly ?? 0,
+        insurance_premium_self_paid:      editing.insurance_premium_self_paid ?? 0,
+        insurance_relief_note:            editing.insurance_relief_note?.trim() || null,
       });
       setEmployees(prev => prev.map(e => e.id === editing.id ? { ...e, ...editing } : e));
       setEditing(null);
@@ -356,6 +358,24 @@ export function EmployeePayrollProfiles() {
                   <input type="number" min={0} className="form-control" value={editing.post_retirement_medical_monthly ?? 0}
                     onChange={e => setField('post_retirement_medical_monthly', Number(e.target.value) || 0)} />
                   <div style={{ fontSize: '0.72rem', color: '#64748b' }}>Deductible up to 15,000/month</div>
+                </div>
+                <div className="form-group">
+                  <label className="form-label">Insurance premiums paid by the employee / month (KES)</label>
+                  <input type="number" min={0} step="0.01" className="form-control" value={editing.insurance_premium_self_paid ?? 0}
+                    onChange={e => setField('insurance_premium_self_paid', Number(e.target.value) || 0)} />
+                  <div style={{ fontSize: '0.72rem', color: '#64748b' }}>
+                    Life, education or health policies they pay themselves, with the insurer's certificate on file.
+                    Relief 15% (max 5,000/month); not deducted from pay.
+                    {(editing.insurance_premium_self_paid ?? 0) > 0 && (
+                      <> Relief: <strong>{formatKES(Math.min(Math.round((editing.insurance_premium_self_paid ?? 0) * 15) / 100, 5000))}</strong>/month.</>
+                    )}
+                  </div>
+                </div>
+                <div className="form-group">
+                  <label className="form-label">Policies (for the record)</label>
+                  <input className="form-control" value={editing.insurance_relief_note ?? ''}
+                    placeholder="Insurer, policy no., certificate serial, maturity"
+                    onChange={e => setField('insurance_relief_note', e.target.value || null)} />
                 </div>
               </div>
               {editing.disability_exemption_cert_no && !editing.disability_exemption_expiry && (
