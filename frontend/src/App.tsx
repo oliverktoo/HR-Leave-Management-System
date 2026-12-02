@@ -83,11 +83,11 @@ const AttendanceReview = lazy(() => import('./components/attendance/AttendanceRe
 const AttendanceReports = lazy(() => import('./components/attendance/AttendanceReports').then(m => ({ default: m.AttendanceReports })));
 const GeofenceSettings = lazy(() => import('./components/admin/GeofenceSettings').then(m => ({ default: m.GeofenceSettings })));
 
-// Attendance — OOO & Field Tracking
-const OOORequestForm = lazy(() => import('./components/attendance/OOORequestForm').then(m => ({ default: m.OOORequestForm })));
-const OOORequestList = lazy(() => import('./components/attendance/OOORequestList').then(m => ({ default: m.OOORequestList })));
-const OOOApprovals = lazy(() => import('./components/attendance/OOOApprovals').then(m => ({ default: m.OOOApprovals })));
-const OOOAssignmentManager = lazy(() => import('./components/attendance/OOOAssignmentManager').then(m => ({ default: m.OOOAssignmentManager })));
+// Attendance — Away plans (were OOO) & Field Tracking
+const AwayPlanForm = lazy(() => import('./components/attendance/AwayPlanForm').then(m => ({ default: m.AwayPlanForm })));
+const MyAwayPlans = lazy(() => import('./components/attendance/MyAwayPlans').then(m => ({ default: m.MyAwayPlans })));
+const AwayApprovals = lazy(() => import('./components/attendance/AwayApprovals').then(m => ({ default: m.AwayApprovals })));
+const TeamEvents = lazy(() => import('./components/attendance/TeamEvents').then(m => ({ default: m.TeamEvents })));
 const FieldAssignmentManager = lazy(() => import('./components/attendance/FieldAssignmentManager').then(m => ({ default: m.FieldAssignmentManager })));
 const FieldClockIn = lazy(() => import('./components/attendance/FieldClockIn').then(m => ({ default: m.FieldClockIn })));
 const FieldSupervisorView = lazy(() => import('./components/attendance/FieldSupervisorView').then(m => ({ default: m.FieldSupervisorView })));
@@ -450,7 +450,7 @@ function App() {
             path="/attendance/ooo/new"
             element={
               <ProtectedRoute>
-                <OOORequestForm />
+                <AwayPlanForm />
               </ProtectedRoute>
             }
           />
@@ -458,15 +458,15 @@ function App() {
             path="/attendance/ooo/my-requests"
             element={
               <ProtectedRoute>
-                <OOORequestList />
+                <MyAwayPlans />
               </ProtectedRoute>
             }
           />
           <Route
             path="/attendance/ooo/approvals"
             element={
-              <ProtectedRoute allowedRoles={['hod', 'hr_admin', 'super_admin', 'ceo', 'auditor']}>
-                <OOOApprovals />
+              <ProtectedRoute allowedRoles={['hod', 'hr_admin', 'super_admin', 'finance']}>
+                <AwayApprovals />
               </ProtectedRoute>
             }
           />
@@ -489,8 +489,8 @@ function App() {
           <Route
             path="/attendance/ooo/assignments"
             element={
-              <ProtectedRoute allowedRoles={['hod', 'hr_admin', 'super_admin', 'ceo', 'auditor']}>
-                <OOOAssignmentManager />
+              <ProtectedRoute allowedRoles={['hod', 'hr_admin', 'super_admin']}>
+                <TeamEvents />
               </ProtectedRoute>
             }
           />

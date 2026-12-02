@@ -185,8 +185,8 @@ export const AdminAttendance = () => {
       if (r.row_type === 'ooo') {
         return [
           r.date,
-          'OOO',
-          r.ooo_title || r.ooo_type || 'OOO',
+          'Away',
+          r.ooo_title || r.ooo_type || 'Away',
           '—',
           '—',
           '—',
@@ -214,7 +214,7 @@ export const AdminAttendance = () => {
       headStyles: { fillColor: [79, 70, 229], textColor: 255, fontStyle: 'bold' },
       alternateRowStyles: { fillColor: [248, 248, 255] },
       didParseCell: (data: any) => {
-        if (data.row.raw[1] === 'OOO') {
+        if (data.row.raw[1] === 'Away') {
           data.cell.styles.fillColor = [224, 247, 250];
           data.cell.styles.textColor = [0, 131, 143];
           data.cell.styles.fontStyle = 'bold';
@@ -228,7 +228,7 @@ export const AdminAttendance = () => {
     const totalHours = rows.reduce((s, r) => s + (r.work_hours || 0), 0);
     const finalY = (doc as any).lastAutoTable.finalY + 6;
     doc.setFontSize(9); doc.setFont('helvetica', 'bold');
-    doc.text(`Total: ${rows.length} days recorded  |  ${present} attendance days  |  ${ooo} OOO days  |  ${totalHours.toFixed(2)}h worked`, 15, finalY);
+    doc.text(`Total: ${rows.length} days recorded  |  ${present} attendance days  |  ${ooo} away days  |  ${totalHours.toFixed(2)}h worked`, 15, finalY);
 
     doc.save(`Attendance_${formatEmployeeId(employeeId)}_${s}_to_${e}.pdf`);
   };
@@ -612,7 +612,7 @@ export const AdminAttendance = () => {
                                 📤 {row.ooo_title || row.ooo_type}
                               </td>
                               <td style={{ padding: '0.75rem 1rem' }}>
-                                <span style={{ background: '#00838f', color: '#fff', padding: '2px 8px', borderRadius: 4, fontSize: 12, fontWeight: 700 }}>OOO</span>
+                                <span style={{ background: '#00838f', color: '#fff', padding: '2px 8px', borderRadius: 4, fontSize: 12, fontWeight: 700 }}>Away</span>
                               </td>
                               {(profile?.role as string) !== 'hod' && (
                                 <td style={{ padding: '0.75rem 1rem', fontSize: '0.875rem', color: '#00838f', fontStyle: 'italic' }}>—</td>

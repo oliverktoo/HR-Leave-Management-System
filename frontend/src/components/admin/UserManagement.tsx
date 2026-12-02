@@ -907,8 +907,8 @@ const UserManagement = () => {
                   </select>
                   <small className="form-help" style={{ marginTop: 4, display: 'block' }}>
                     {newUser.role === 'employee'      && 'Standard staff — leave, attendance, documents, trip requests, payslips.'}
-                    {newUser.role === 'hod'           && 'Approves leave & trip requests for their department. Can manage OOO assignments.'}
-                    {newUser.role === 'hr_admin'      && 'Full HR access — users, payroll, attendance, OOO, fleet oversight.'}
+                    {newUser.role === 'hod'           && 'Approves leave & trip requests for their department. Approves away plans and sets up team events.'}
+                    {newUser.role === 'hr_admin'      && 'Full HR access — users, payroll, attendance, away plans, fleet oversight.'}
                     {newUser.role === 'super_admin'   && 'All permissions including system settings. Use sparingly.'}
                     {newUser.role === 'finance'       && 'Reviews and approves payroll runs at the Finance stage. Views KRA exports and analytics.'}
                     {newUser.role === 'ceo'           && 'Final payroll approver. Views analytics and HR/fleet reports.'}
@@ -1028,7 +1028,7 @@ const UserManagement = () => {
                   />
                   {editEmployeeNumber.trim() && editEmployeeNumber.trim().toUpperCase() !== (selectedUser.employee_id ?? '') && (
                     <small style={{ color: '#f59e0b', marginTop: 4, display: 'block' }}>
-                      ⚠️ Changes the number on their profile and on every record that carries it (payroll, attendance, OOO).
+                      ⚠️ Changes the number on their profile and on every record that carries it (payroll, attendance, away plans).
                     </small>
                   )}
                 </div>
@@ -1135,8 +1135,8 @@ const UserManagement = () => {
                   </select>
                   <small className="form-help" style={{ marginTop: 4, display: 'block' }}>
                     {selectedUser.role === 'employee'      && 'Standard staff — leave, attendance, documents, trip requests, payslips.'}
-                    {selectedUser.role === 'hod'           && 'Approves leave & trip requests for their department. Can manage OOO assignments.'}
-                    {selectedUser.role === 'hr_admin'      && 'Full HR access — users, payroll, attendance, OOO, fleet oversight.'}
+                    {selectedUser.role === 'hod'           && 'Approves leave & trip requests for their department. Approves away plans and sets up team events.'}
+                    {selectedUser.role === 'hr_admin'      && 'Full HR access — users, payroll, attendance, away plans, fleet oversight.'}
                     {selectedUser.role === 'super_admin'   && 'All permissions including system settings. Use sparingly.'}
                     {selectedUser.role === 'finance'       && 'Reviews and approves payroll runs at the Finance stage. Views KRA exports and analytics.'}
                     {selectedUser.role === 'ceo'           && 'Final payroll approver. Views analytics and HR/fleet reports.'}

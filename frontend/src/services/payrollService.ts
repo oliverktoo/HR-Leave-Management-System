@@ -1058,8 +1058,15 @@ export async function computeAndSaveRun(runId: string): Promise<{
     })];
   }));
 
+  // Per diem from approved away plans (migration 090) replaces any typed in by
+  // hand for that person; the plans are marked as paid in this run.
+  const { data: perDiemRows, error: perDiemErr } = await supabase.rpc('claim_payroll_per_diem', { p_run_id: runId });
+  if (perDiemErr && perDiemErr.code !== 'PGRST202') throw perDiemErr;   // PGRST202: 090 not run yet
+  const planPerDiem = new Map(((perDiemRows as Array<{ user_id: string; days: number; amount: number }>) || [])
+    .map(r => [r.user_id, { per_diem_days: Number(r.days) || 0, per_diem_amount: Number(r.amount) || 0 }]));
+
   const computed = employees.map(emp => {
-    const varPay = existingVarPayMap[emp.id as string] ?? {};
+    const varPay = { ...(existingVarPayMap[emp.id as string] ?? {}), ...(planPerDiem.get(emp.id as string) ?? {}) };
     return computePayrollLine(
       toPayrollProfile(emp),
       settings,

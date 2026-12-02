@@ -327,7 +327,7 @@ export const AttendanceReports = () => {
 
   const exportHours = () => {
     const rows: string[][] = [
-      ['Employee', 'Employee ID', 'Department', 'Office Days', 'Late', 'OOO Days', 'Office Hrs', 'Field Hrs', 'Total Worked', 'Std Hours', 'Variance', 'Completion %'],
+      ['Employee', 'Employee ID', 'Department', 'Office Days', 'Late', 'Away Days', 'Office Hrs', 'Field Hrs', 'Total Worked', 'Std Hours', 'Variance', 'Completion %'],
       ...hoursData.map(r => [
         r.employee_name, r.employee_id, r.department,
         String(r.days_present), String(r.days_late), String(r.days_field),
@@ -668,7 +668,7 @@ export const AttendanceReports = () => {
                             {[
                               { label: 'Office Days',    value: String(r.days_present),                      bg: '#eff6ff', color: '#1d4ed8' },
                               { label: 'Late Arrivals',  value: String(r.days_late),                         bg: '#fffbeb', color: '#b45309' },
-                              { label: 'OOO / Field',    value: String(r.days_field),                        bg: '#f0fdfa', color: '#0f766e' },
+                              { label: 'Away / Field',    value: String(r.days_field),                        bg: '#f0fdfa', color: '#0f766e' },
                               { label: 'Office Hours',   value: `${r.office_hours.toFixed(1)}h`,             bg: '#eff6ff', color: '#1d4ed8' },
                               { label: 'Field Hours',    value: `${r.field_hours.toFixed(1)}h`,              bg: '#f0fdfa', color: '#0f766e' },
                               { label: 'Total Worked',   value: `${r.total_hours_worked.toFixed(1)}h`,       bg: '#f0fdf4', color: '#15803d' },
@@ -695,14 +695,14 @@ export const AttendanceReports = () => {
                                 )}
                                 {r.field_hours > 0 && (
                                   <div
-                                    title={`OOO/Field: ${r.field_hours.toFixed(1)}h`}
+                                    title={`Away/Field: ${r.field_hours.toFixed(1)}h`}
                                     style={{ width: `${(r.field_hours / r.standard_hours) * 100}%`, background: '#14b8a6', maxWidth: '100%' }}
                                   />
                                 )}
                               </div>
                               <div style={{ display: 'flex', gap: '1.25rem', marginTop: '0.35rem', fontSize: '0.75rem', color: '#6b7280' }}>
                                 <span><span style={{ display: 'inline-block', width: 10, height: 10, borderRadius: 2, background: '#3b82f6', marginRight: 4 }} />Office {r.office_hours.toFixed(1)}h</span>
-                                <span><span style={{ display: 'inline-block', width: 10, height: 10, borderRadius: 2, background: '#14b8a6', marginRight: 4 }} />OOO/Field {r.field_hours.toFixed(1)}h</span>
+                                <span><span style={{ display: 'inline-block', width: 10, height: 10, borderRadius: 2, background: '#14b8a6', marginRight: 4 }} />Away/Field {r.field_hours.toFixed(1)}h</span>
                                 <span style={{ marginLeft: 'auto' }}>Standard: {r.standard_hours.toFixed(1)}h</span>
                               </div>
                             </div>
@@ -717,7 +717,7 @@ export const AttendanceReports = () => {
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '1rem', marginBottom: '1.5rem' }}>
                       <SummaryCard label="Employees" value={String(totalEmployeesHours)} color="#3b82f6" />
                       <SummaryCard label="Office Hours" value={`${hoursData.reduce((s, r) => s + r.office_hours, 0).toFixed(1)}h`} color="#2563eb" />
-                      <SummaryCard label="Field/OOO Hours" value={`${hoursData.reduce((s, r) => s + r.field_hours, 0).toFixed(1)}h`} color="#0f766e" />
+                      <SummaryCard label="Field/Away Hours" value={`${hoursData.reduce((s, r) => s + r.field_hours, 0).toFixed(1)}h`} color="#0f766e" />
                       <SummaryCard label="Total Worked" value={`${grandTotalWorked.toFixed(1)}h`} color="#22c55e" />
                       <SummaryCard label="Should Work" value={`${grandTotalStandard.toFixed(1)}h`} color="#6b7280" />
                       <SummaryCard
@@ -737,7 +737,7 @@ export const AttendanceReports = () => {
                       <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.875rem' }}>
                         <thead>
                           <tr style={{ background: '#f8fafc', borderBottom: '2px solid #e5e7eb' }}>
-                            {['Employee', 'Dept', 'Office Days', 'Late', 'OOO Days', 'Office Hrs', 'Field Hrs', 'Total Worked', 'Should Work', 'Variance', 'Completion'].map(h => (
+                            {['Employee', 'Dept', 'Office Days', 'Late', 'Away Days', 'Office Hrs', 'Field Hrs', 'Total Worked', 'Should Work', 'Variance', 'Completion'].map(h => (
                               <th key={h} style={{ padding: '0.65rem 0.85rem', textAlign: 'left', fontWeight: 600, color: '#374151', whiteSpace: 'nowrap', fontSize: '0.8rem' }}>{h}</th>
                             ))}
                           </tr>

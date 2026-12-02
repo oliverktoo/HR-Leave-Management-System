@@ -368,7 +368,7 @@ export function FieldClockIn() {
                               <span style={{ fontWeight: 600 }}>{a.assignment_number} — {a.title}</span>
                               {isOOO && (
                                 <span style={{ fontSize: 10, background: '#ede9fe', color: '#6d28d9', border: '1px solid #c4b5fd', borderRadius: 4, padding: '1px 6px', whiteSpace: 'nowrap' }}>
-                                  📤 OOO
+                                  📤 Away plan
                                 </span>
                               )}
                             </div>
@@ -414,7 +414,7 @@ export function FieldClockIn() {
                             <span style={{ fontWeight: 700, fontSize: 16 }}>{selected.title}</span>
                             {selected.ooo_request_id && (
                               <span style={{ fontSize: 11, background: '#ede9fe', color: '#6d28d9', border: '1px solid #c4b5fd', borderRadius: 4, padding: '2px 8px' }}>
-                                📤 OOO Assignment
+                                📤 Away plan
                               </span>
                             )}
                           </div>

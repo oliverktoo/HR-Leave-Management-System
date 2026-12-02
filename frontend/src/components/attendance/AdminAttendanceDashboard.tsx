@@ -226,7 +226,7 @@ export const AdminAttendanceDashboard = () => {
               icon="🏖️"
             />
             <KpiCard
-              label="On OOO Assignment"
+              label="Away today"
               value={stats?.on_ooo_assignment ?? '—'}
               sub="HR approved, out today"
               color="#0891b2"
@@ -362,7 +362,7 @@ export const AdminAttendanceDashboard = () => {
             <div style={{ background: '#fff', borderRadius: 10, border: '1px solid #b2ebf2', marginBottom: 20, overflow: 'hidden' }}>
               <div style={{ padding: '14px 18px', borderBottom: '1px solid #e0f7fa', display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: '#e0f7fa' }}>
                 <h2 style={{ fontSize: 15, fontWeight: 600, margin: 0, color: '#006064' }}>
-                  📤 Staff on OOO Assignment Today
+                  📤 Staff away today
                 </h2>
                 <span style={{ background: '#00838f', color: '#fff', fontSize: 11, fontWeight: 700, padding: '2px 10px', borderRadius: 10 }}>
                   {oooStaff.length}
@@ -399,7 +399,7 @@ export const AdminAttendanceDashboard = () => {
                       </div>
                     </div>
                     <span style={{ background: '#e0f7fa', color: '#00838f', fontSize: 10, fontWeight: 700, padding: '2px 6px', borderRadius: 4, flexShrink: 0 }}>
-                      OOO
+                      Away
                     </span>
                   </div>
                 ))}

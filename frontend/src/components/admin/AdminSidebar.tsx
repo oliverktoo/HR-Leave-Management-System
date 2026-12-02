@@ -128,8 +128,8 @@ export const AdminSidebar = ({ isOpen = false, onClose: _onClose, onNavigate }: 
             { path: '/approvals', icon: '📋', label: 'Leave Approvals' },
             { path: '/attendance/review', icon: '🕔', label: 'Attendance Review' },
             { path: '/fleet/trip-approvals', icon: '🚗', label: 'Trip Approvals' },
-            { path: '/attendance/ooo/approvals', icon: '📤', label: 'OOO Approvals' },
-            { path: '/attendance/ooo/assignments', icon: '📋', label: 'OOO Assignments' },
+            { path: '/attendance/ooo/approvals', icon: '📤', label: 'Away Approvals' },
+            { path: '/attendance/ooo/assignments', icon: '📋', label: 'Team Events' },
           ]
         },
         {
@@ -156,8 +156,8 @@ export const AdminSidebar = ({ isOpen = false, onClose: _onClose, onNavigate }: 
           icon: '🕐',
           label: 'Attendance',
           items: [
-            { path: '/attendance/ooo/new', icon: '📤', label: 'OOO Request' },
-            { path: '/attendance/ooo/my-requests', icon: '📋', label: 'My OOO' },
+            { path: '/attendance/ooo/new', icon: '📤', label: 'New Away Plan' },
+            { path: '/attendance/ooo/my-requests', icon: '📋', label: 'My Away Plans' },
             { path: '/attendance/field/assignments', icon: '📍', label: 'Field Assignments' },
             { path: '/attendance/field/clock-in', icon: '⏰', label: 'Field Clock-In' },
             { path: '/attendance/field/supervisor', icon: '👁️', label: 'Supervisor View' },
@@ -197,12 +197,22 @@ export const AdminSidebar = ({ isOpen = false, onClose: _onClose, onNavigate }: 
           ]
         },
         {
+          id: 'approvals',
+          icon: '✅',
+          label: 'Approvals',
+          items: [
+            { path: '/attendance/ooo/approvals', icon: '📤', label: 'Away Approvals' },
+          ]
+        },
+        {
           id: 'personal',
           icon: '👤',
           label: 'Personal',
           items: [
             { path: '/documents', icon: '📄', label: 'My Documents' },
             { path: '/payroll/my-payslips', icon: '💵', label: 'My Payslips' },
+            { path: '/attendance/ooo/new', icon: '📤', label: 'New Away Plan' },
+            { path: '/attendance/ooo/my-requests', icon: '📋', label: 'My Away Plans' },
             { path: '/dashboard', icon: '🏠', label: 'Employee View' },
           ]
         }
@@ -315,8 +325,8 @@ export const AdminSidebar = ({ isOpen = false, onClose: _onClose, onNavigate }: 
           icon: '🕐',
           label: 'Attendance',
           items: [
-            { path: '/attendance/ooo/new', icon: '📤', label: 'OOO Request' },
-            { path: '/attendance/ooo/my-requests', icon: '📋', label: 'My OOO' },
+            { path: '/attendance/ooo/new', icon: '📤', label: 'New Away Plan' },
+            { path: '/attendance/ooo/my-requests', icon: '📋', label: 'My Away Plans' },
             { path: '/attendance/field/clock-in', icon: '⏰', label: 'Field Clock-In' },
             { path: '/attendance/face-registration', icon: '🤳', label: 'Register My Face' },
           ]
@@ -368,8 +378,8 @@ export const AdminSidebar = ({ isOpen = false, onClose: _onClose, onNavigate }: 
           icon: '🕐',
           label: 'Attendance',
           items: [
-            { path: '/attendance/ooo/new', icon: '📤', label: 'OOO Request' },
-            { path: '/attendance/ooo/my-requests', icon: '📋', label: 'My OOO' },
+            { path: '/attendance/ooo/new', icon: '📤', label: 'New Away Plan' },
+            { path: '/attendance/ooo/my-requests', icon: '📋', label: 'My Away Plans' },
             { path: '/attendance/field/clock-in', icon: '⏰', label: 'Field Clock-In' },
             { path: '/attendance/face-registration', icon: '🤳', label: 'Register My Face' },
           ]
@@ -416,8 +426,6 @@ export const AdminSidebar = ({ isOpen = false, onClose: _onClose, onNavigate }: 
           { path: '/admin/attendance/reports',     icon: '📥', label: 'Monthly Reports' },
           { path: '/admin/rota',                   icon: '🗓️', label: 'Shift Roster' },
           { path: '/admin/overtime',               icon: '⏱️', label: 'Overtime Requests' },
-          { path: '/attendance/ooo/assignments',   icon: '📋', label: 'OOO Assignments' },
-          { path: '/attendance/ooo/approvals',     icon: '📤', label: 'OOO Approvals' },
           { path: '/attendance/field/assignments', icon: '📍', label: 'Field Assignments' },
           { path: '/attendance/field/supervisor',  icon: '👁️', label: 'Supervisor View' },
         ]},
@@ -517,8 +525,8 @@ export const AdminSidebar = ({ isOpen = false, onClose: _onClose, onNavigate }: 
             { path: '/admin/rota', icon: '🗓️', label: 'Shift Roster' },
             { path: '/admin/overtime', icon: '⏱️', label: 'Overtime Requests' },
             { path: '/admin/geofence', icon: '📍', label: 'Office Locations' },
-            { path: '/attendance/ooo/assignments', icon: '📋', label: 'OOO Assignments' },
-            { path: '/attendance/ooo/approvals', icon: '📤', label: 'OOO Approvals' },
+            { path: '/attendance/ooo/assignments', icon: '📋', label: 'Team Events' },
+            { path: '/attendance/ooo/approvals', icon: '📤', label: 'Away Approvals' },
             { path: '/attendance/field/assignments',    icon: '📍', label: 'Field Assignments' },
             { path: '/attendance/field/supervisor',    icon: '👁️', label: 'Supervisor View' },
             { path: '/attendance/selfie-verification', icon: '🔍', label: 'Selfie Verification' },
@@ -605,8 +613,8 @@ export const AdminSidebar = ({ isOpen = false, onClose: _onClose, onNavigate }: 
           items: [
             { path: '/documents', icon: '📄', label: 'My Documents' },
             { path: '/fleet/my-trips', icon: '🚗', label: 'My Trips' },
-            { path: '/attendance/ooo/new', icon: '📤', label: 'OOO Request' },
-            { path: '/attendance/ooo/my-requests', icon: '📋', label: 'My OOO' },
+            { path: '/attendance/ooo/new', icon: '📤', label: 'New Away Plan' },
+            { path: '/attendance/ooo/my-requests', icon: '📋', label: 'My Away Plans' },
             { path: '/attendance/field/clock-in', icon: '⏰', label: 'Field Clock-In' },
             { path: '/payroll/my-payslips', icon: '💵', label: 'My Payslips' },
             { path: '/my-assets', icon: '💻', label: 'My Assets' },
@@ -627,8 +635,8 @@ export const AdminSidebar = ({ isOpen = false, onClose: _onClose, onNavigate }: 
       { id: 'attendance',   icon: '🕐', label: 'Attendance',        items: [{ path: '/attendance',                   icon: '🕐', label: 'Attendance' }] },
       { id: 'leave-req',    icon: '📝', label: 'Request Leave',     items: [{ path: '/request-leave',                icon: '📝', label: 'Request Leave' }] },
       { id: 'leave-hist',   icon: '📋', label: 'Leave History',     items: [{ path: '/leave-history',                icon: '📋', label: 'Leave History' }] },
-      { id: 'ooo-new',      icon: '📤', label: 'OOO Request',       items: [{ path: '/attendance/ooo/new',           icon: '📤', label: 'OOO Request' }] },
-      { id: 'ooo-list',     icon: '📑', label: 'My OOO',            items: [{ path: '/attendance/ooo/my-requests',   icon: '📑', label: 'My OOO' }] },
+      { id: 'ooo-new',      icon: '📤', label: 'New Away Plan',       items: [{ path: '/attendance/ooo/new',           icon: '📤', label: 'New Away Plan' }] },
+      { id: 'ooo-list',     icon: '📑', label: 'My Away Plans',            items: [{ path: '/attendance/ooo/my-requests',   icon: '📑', label: 'My Away Plans' }] },
       { id: 'field-in',     icon: '⏰', label: 'Field Clock-In',    items: [{ path: '/attendance/field/clock-in',    icon: '⏰', label: 'Field Clock-In' }] },
       { id: 'face-reg',     icon: '🤳', label: 'Face Registration',  items: [{ path: '/attendance/face-registration', icon: '🤳', label: 'Register My Face' }] },
       { id: 'my-trips',     icon: '🚗', label: 'My Trip Requests',  items: [{ path: '/fleet/my-trips',               icon: '🚗', label: 'My Trip Requests' }] },
