@@ -487,6 +487,16 @@ export const getAttendanceForReview = async (): Promise<ReviewRecord[]> => {
   return (data as ReviewRecord[]) || [];
 };
 
+export interface ReviewRoute { record_id: string; route: 'hod' | 'hr'; route_reason: string; hod_names: string | null }
+
+/** Who should decide each waiting item (migration 089): HR takes over when the
+ *  HOD is on leave, there is none, or 2 working days have passed. */
+export const getReviewRouting = async (): Promise<Record<string, ReviewRoute>> => {
+  const { data, error } = await supabase.rpc('attendance_review_routing');
+  if (error) throw error;
+  return Object.fromEntries(((data as ReviewRoute[]) || []).map(r => [r.record_id, r]));
+};
+
 export const reviewAttendance = async (recordId: string, approve: boolean, checkOutAt?: string, note?: string) => {
   const { error } = await supabase.rpc('attendance_review', {
     p_record_id: recordId, p_approve: approve, p_check_out: checkOutAt ?? null, p_note: note ?? null,

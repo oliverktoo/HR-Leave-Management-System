@@ -6,7 +6,7 @@ import { errorMessage } from '../../utils/errorMessage';
 import { useCallback, useEffect, useState } from 'react';
 import { AdminSidebar } from '../admin/AdminSidebar';
 import NotificationBell from '../notifications/NotificationBell';
-import { getAttendanceForReview, reviewAttendance, setRemoteWorkPermission, type ReviewRecord } from '../../services/attendanceService';
+import { getAttendanceForReview, getReviewRouting, reviewAttendance, setRemoteWorkPermission, type ReviewRecord, type ReviewRoute } from '../../services/attendanceService';
 import { supabase } from '../../lib/supabaseClient';
 import { useAuth } from '../../hooks/useAuth';
 
@@ -26,15 +26,30 @@ export function AttendanceReview() {
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState('');
   const [edit, setEdit] = useState<Record<string, string>>({});   // record id → corrected finish "HH:MM"
+  const [routes, setRoutes] = useState<Record<string, ReviewRoute>>({});
+  const isHr = ['hr_admin', 'super_admin'].includes(profile?.role ?? '') || profile?.secondary_role === 'hr_admin';
+  const [show, setShow] = useState<'all' | 'hr'>('all');
 
   const load = useCallback(async () => {
     setLoading(true);
     setError('');
-    try { setRows(await getAttendanceForReview()); }
+    try {
+      const [records, routing] = await Promise.all([
+        getAttendanceForReview(),
+        getReviewRouting().catch(() => ({} as Record<string, ReviewRoute>)),  // before 089 is run
+      ]);
+      setRows(records);
+      setRoutes(routing);
+    }
     catch (e: unknown) { setError(errorMessage(e)); }
     finally { setLoading(false); }
   }, []);
   useEffect(() => { load(); }, [load]);
+
+  const needsHr = rows.filter(r => routes[r.id]?.route === 'hr');
+  // HR: items that need HR first
+  const visible = (isHr && show === 'hr' ? needsHr : rows).slice()
+    .sort((a, b) => (routes[a.id]?.route === 'hr' ? 0 : 1) - (routes[b.id]?.route === 'hr' ? 0 : 1));
 
   // Remote-work permissions: HODs see their department, HR everyone
   const isHodOnly = profile?.role === 'hod';
@@ -141,7 +156,26 @@ export function AttendanceReview() {
 
         {tab === 'review' && (
         <div className="card">
-          <div className="card-header"><h2 className="card-title">Waiting for a decision ({rows.length})</h2></div>
+          <div className="card-header">
+            <h2 className="card-title">Waiting for a decision ({rows.length})</h2>
+            {isHr ? (
+              <>
+                <p style={{ fontSize: '0.8rem', color: '#64748b', margin: '0.25rem 0 0.5rem' }}>
+                  HR can decide any item. Items marked <strong>Needs HR</strong> have no HOD to decide them: the HOD is on leave,
+                  there is no HOD, it is the HOD's own attendance, or the HOD hasn't decided within 2 working days.
+                  The HOD is told when HR decides for them.
+                </p>
+                <div style={{ display: 'flex', gap: '0.5rem' }}>
+                  <button className={`btn btn-sm ${show === 'all' ? 'btn-primary' : 'btn-outline'}`} onClick={() => setShow('all')}>All ({rows.length})</button>
+                  <button className={`btn btn-sm ${show === 'hr' ? 'btn-primary' : 'btn-outline'}`} onClick={() => setShow('hr')}>Needs HR ({needsHr.length})</button>
+                </div>
+              </>
+            ) : (
+              <p style={{ fontSize: '0.8rem', color: '#64748b', margin: '0.25rem 0 0' }}>
+                Items not decided within 2 working days, or while you are on leave, pass to HR.
+              </p>
+            )}
+          </div>
           <div className="table-container">
             <table className="data-table">
               <thead>
@@ -149,15 +183,25 @@ export function AttendanceReview() {
               </thead>
               <tbody>
                 {loading && <tr><td colSpan={7} style={{ textAlign: 'center', color: '#94a3b8' }}>Loading…</td></tr>}
-                {!loading && rows.length === 0 && (
+                {!loading && visible.length === 0 && (
                   <tr><td colSpan={7} style={{ textAlign: 'center', color: '#94a3b8' }}>Nothing waiting. 🎉</td></tr>
                 )}
-                {rows.map(r => {
+                {visible.map(r => {
+                  const route = routes[r.id];
                   const corrected = edit[r.id];
                   const finishIso = corrected ? `${r.date}T${corrected}:00+03:00` : r.check_out_time;
                   return (
                     <tr key={r.id}>
-                      <td><strong>{r.employee_name}</strong><div style={{ fontSize: '0.75rem', color: '#94a3b8' }}>{r.employee_id}</div></td>
+                      <td>
+                        <strong>{r.employee_name}</strong><div style={{ fontSize: '0.75rem', color: '#94a3b8' }}>{r.employee_id}</div>
+                        {route && (route.route === 'hr'
+                          ? <div style={{ display: 'inline-block', marginTop: 4, fontSize: '0.7rem', fontWeight: 600, color: '#b45309', background: '#fef3c7', borderRadius: 4, padding: '1px 6px' }}>
+                              Needs HR · {route.route_reason}
+                            </div>
+                          : isHr && <div style={{ fontSize: '0.7rem', color: '#94a3b8', marginTop: 2 }}>
+                              HOD: {route.hod_names ?? '—'}
+                            </div>)}
+                      </td>
                       <td style={{ whiteSpace: 'nowrap' }}>{day(r.date)}</td>
                       <td style={{ whiteSpace: 'nowrap' }}>
                         {time(r.check_in_time)}
