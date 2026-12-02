@@ -171,7 +171,7 @@ export function AwayPlanForm() {
               <span key={s}>{i > 0 && ' → '}<span style={{ background: '#e0e7ff', color: '#3730a3', borderRadius: 4, padding: '1px 8px', fontWeight: 600 }}>{s}</span></span>
             ))}
             <div style={{ color: '#64748b', fontSize: '0.78rem', marginTop: 4 }}>
-              {tier === 'hod' && 'One day in Kenya with no costs: your HOD only (HR is informed).'}
+              {tier === 'hod' && 'One day with no costs: your HOD only (HR is informed).'}
               {tier === 'hod_hr' && 'More than one day, travel or training: your HOD, then HR.'}
               {tier === 'hod_hr_finance' && 'Outside Kenya or with other costs: your HOD, HR, then Finance.'}
               {' '}If your HOD is away, HR decides instead. If HR adds per diem, Finance confirms it.
