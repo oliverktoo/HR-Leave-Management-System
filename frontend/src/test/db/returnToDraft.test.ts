@@ -2,13 +2,10 @@
 // to draft, keeping everything on it.
 import { beforeAll, describe, expect, test } from 'vitest';
 import type { PGlite } from '@electric-sql/pglite';
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { addUser, asUser, createLeaveDb } from './leaveDb';
 
 let db: PGlite;
 let hr: string, finance: string, ceo: string, emp: string;
-const migration = (f: string) => readFileSync(resolve(__dirname, '../../../../supabase', f), 'utf8');
 type Row = Record<string, unknown>;
 
 let month = 0;

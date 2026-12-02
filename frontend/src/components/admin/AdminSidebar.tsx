@@ -114,555 +114,309 @@ export const AdminSidebar = ({ isOpen = false, onClose: _onClose, onNavigate }: 
     return 'A';
   };
 
-  // Define menu groups for a given role
+  // ─── Menus ────────────────────────────────────────────────────────────────
+  // Every role: approvals first (for approvers), then the work areas, then
+  // "Me" (sign in, leave, away plans …) and "My Records". Only pages the role
+  // may open are listed (checked against App.tsx). Old features replaced by
+  // the 2026-12 attendance redesign (field clock-in/assignments, missed
+  // checkouts) stay reachable by address but are no longer in the menus.
+
+  // Day-to-day for everyone
+  const ME: MenuItem[] = [
+    { path: '/attendance',                  icon: '🕐', label: 'Sign In / Out' },
+    { path: '/request-leave',               icon: '📝', label: 'Request Leave' },
+    { path: '/leave-history',               icon: '📋', label: 'My Leave' },
+    { path: '/attendance/ooo/new',          icon: '📤', label: 'New Away Plan' },
+    { path: '/attendance/ooo/my-requests',  icon: '✈️', label: 'My Away Plans' },
+    { path: '/my-overtime',                 icon: '⏱️', label: 'My Overtime' },
+    { path: '/fleet/trip-request/new',      icon: '➕', label: 'Request a Trip' },
+    { path: '/fleet/my-trips',              icon: '🚗', label: 'My Trips' },
+  ];
+  const MY_RECORDS: MenuItem[] = [
+    { path: '/payroll/my-payslips',          icon: '💵', label: 'My Payslips' },
+    { path: '/documents',                    icon: '📄', label: 'My Documents' },
+    { path: '/my-benefits',                  icon: '🏥', label: 'My Benefits' },
+    { path: '/my-training',                  icon: '🎓', label: 'My Training' },
+    { path: '/my-appraisal',                 icon: '🌟', label: 'My Appraisal' },
+    { path: '/my-schedule',                  icon: '🗓️', label: 'My Schedule' },
+    { path: '/my-assets',                    icon: '💻', label: 'My Assets' },
+    { path: '/attendance/face-registration', icon: '🤳', label: 'Register My Face' },
+    { path: '/exit/request',                 icon: '🚪', label: 'Exit / Resignation' },
+  ];
+  const meGroups = (meItems: MenuItem[] = ME): MenuGroup[] => [
+    { id: 'me',         icon: '👤', label: 'Me',         items: meItems },
+    { id: 'my-records', icon: '📁', label: 'My Records', items: MY_RECORDS },
+  ];
+
+  const FLEET_ALL: MenuItem[] = [
+    { path: '/fleet/dashboard',   icon: '📊', label: 'Fleet Dashboard' },
+    { path: '/fleet/vehicles',    icon: '🚙', label: 'Vehicles' },
+    { path: '/fleet/drivers',     icon: '🪪', label: 'Drivers' },
+    { path: '/fleet/assignments', icon: '📋', label: 'Assignments' },
+    { path: '/fleet/requests',    icon: '📝', label: 'All Trip Requests' },
+    { path: '/fleet/fuel',        icon: '⛽', label: 'Fuel Records' },
+    { path: '/fleet/maintenance', icon: '🔧', label: 'Maintenance' },
+    { path: '/fleet/inspections', icon: '🔍', label: 'Inspections' },
+    { path: '/fleet/compliance',  icon: '🛡️', label: 'Compliance' },
+    { path: '/fleet/analytics',   icon: '📈', label: 'Fleet Analytics' },
+    { path: '/fleet/reports',     icon: '📋', label: 'Fleet Reports' },
+    { path: '/fleet/budget',      icon: '💰', label: 'Budget & TCO' },
+  ];
+
   const getMenuGroupsForRole = (role: string | null | undefined): MenuGroup[] => {
 
-    // HOD - Limited access to department management
+    // HR admin and super admin
+    if (role === 'hr_admin' || role === 'super_admin') {
+      return [
+        { id: 'overview', icon: '🏠', label: 'Overview', items: [
+          { path: '/admin/dashboard',      icon: '📊', label: 'Dashboard' },
+          { path: '/attendance/whos-where', icon: '🗺️', label: "Who's Where" },
+          { path: '/admin/announcements',  icon: '📢', label: 'Announcements' },
+        ]},
+        { id: 'approvals', icon: '✅', label: 'Approvals', items: [
+          { path: '/approvals',                icon: '📋', label: 'Leave Approvals' },
+          { path: '/attendance/review',        icon: '🕔', label: 'Attendance Review' },
+          { path: '/attendance/ooo/approvals', icon: '📤', label: 'Away Approvals' },
+          { path: '/fleet/trip-approvals',     icon: '🚗', label: 'Trip Approvals' },
+          { path: '/admin/overtime',           icon: '⏱️', label: 'Overtime Requests' },
+          { path: '/payroll/approvals',        icon: '💵', label: 'Payroll Inbox' },
+        ]},
+        { id: 'people', icon: '👥', label: 'People', items: [
+          { path: '/admin/users',       icon: '👤', label: 'Users' },
+          { path: '/admin/employees',   icon: '🧑‍💼', label: 'Employee Profiles' },
+          { path: '/org-chart',         icon: '🏛️', label: 'Org Chart' },
+          { path: '/admin/contracts',   icon: '📄', label: 'Contracts & Onboarding' },
+          { path: '/admin/staff-cards', icon: '🪪', label: 'Staff ID Cards' },
+          { path: '/admin/exit',        icon: '🚪', label: 'Exit Management' },
+          { path: '/admin/documents',   icon: '📁', label: 'Documents' },
+          { path: '/admin/assets',      icon: '💻', label: 'Asset Management' },
+        ]},
+        { id: 'leave', icon: '🏖️', label: 'Leave', items: [
+          { path: '/admin/leave-balances', icon: '💰', label: 'Leave Balances' },
+          { path: '/admin/leave-types',    icon: '📝', label: 'Leave Types' },
+          { path: '/team-calendar',        icon: '📅', label: 'Team Calendar' },
+        ]},
+        { id: 'attendance', icon: '🕐', label: 'Attendance', items: [
+          { path: '/admin/attendance',               icon: '📋', label: 'Attendance Records' },
+          { path: '/admin/attendance/dashboard',     icon: '📡', label: 'Live Dashboard' },
+          { path: '/admin/attendance/reports',       icon: '📥', label: 'Monthly Reports' },
+          { path: '/admin/rota',                     icon: '🗓️', label: 'Shift Roster' },
+          { path: '/attendance/ooo/assignments',     icon: '🏟️', label: 'Team Events' },
+          { path: '/attendance/selfie-verification', icon: '🔍', label: 'Selfie Verification' },
+        ]},
+        { id: 'payroll', icon: '💵', label: 'Payroll', items: [
+          { path: '/payroll/dashboard',      icon: '📊', label: 'Payroll Runs' },
+          { path: '/payroll/employees',      icon: '🧾', label: 'Pay & Tax Details' },
+          { path: '/payroll/exports',        icon: '📤', label: 'KRA & Exports' },
+          { path: '/payroll/remittances',    icon: '🏦', label: 'Remittances' },
+          { path: '/payroll/consultants',    icon: '🤝', label: 'Consultants' },
+          { path: '/attendance/per-diem',    icon: '💳', label: 'Per Diem' },
+          { path: '/admin/benefits',         icon: '🏥', label: 'Benefits' },
+          { path: '/payroll/salary-changes', icon: '📝', label: 'Salary Change Log' },
+          { path: '/payroll/ghost-check',    icon: '👻', label: 'Ghost Worker Check' },
+          { path: '/payroll/analytics',      icon: '📈', label: 'Payroll Analytics' },
+        ]},
+        { id: 'performance', icon: '🌟', label: 'Performance', items: [
+          { path: '/admin/recruitment',  icon: '🔍', label: 'Recruitment' },
+          { path: '/admin/appraisals',   icon: '🌟', label: 'Appraisals' },
+          { path: '/admin/training',     icon: '🎓', label: 'Training & Development' },
+          { path: '/admin/disciplinary', icon: '⚖️', label: 'Disciplinary & Grievance' },
+        ]},
+        { id: 'fleet', icon: '🚗', label: 'Fleet', items: FLEET_ALL },
+        { id: 'reports', icon: '📊', label: 'Reports', items: [
+          { path: '/admin/analytics',        icon: '📈', label: 'HR Analytics' },
+          { path: '/admin/employee-reports', icon: '👥', label: 'Employee Reports' },
+          { path: '/admin/reports',          icon: '🏖️', label: 'Leave Reports' },
+        ]},
+        { id: 'settings', icon: '⚙️', label: 'Settings', items: [
+          { path: '/admin/geofence',        icon: '📍', label: 'Office Locations' },
+          { path: '/admin/holidays',        icon: '🗓️', label: 'Public Holidays' },
+          { path: '/admin/bulk-operations', icon: '📦', label: 'Bulk Operations' },
+          { path: '/admin/settings',        icon: '🔧', label: 'System Settings' },
+        ]},
+        ...meGroups(),
+      ];
+    }
+
+    // Head of department
     if (role === 'hod') {
       return [
-        {
-          id: 'approvals',
-          icon: '✅',
-          label: 'Approvals',
-          items: [
-            { path: '/approvals', icon: '📋', label: 'Leave Approvals' },
-            { path: '/attendance/review', icon: '🕔', label: 'Attendance Review' },
-            { path: '/fleet/trip-approvals', icon: '🚗', label: 'Trip Approvals' },
-            { path: '/attendance/ooo/approvals', icon: '📤', label: 'Away Approvals' },
-            { path: '/attendance/ooo/assignments', icon: '📋', label: 'Team Events' },
-          ]
-        },
-        {
-          id: 'department',
-          icon: '👥',
-          label: 'Department',
-          items: [
-            { path: '/team-calendar', icon: '📅', label: 'Team Calendar' },
-            { path: '/org-chart', icon: '🏛️', label: 'Org Chart' },
-            { path: '/admin/employee-reports', icon: '📊', label: 'Reports' },
-            { path: '/admin/attendance/dashboard',  icon: '📡', label: 'Live Dashboard' },
-            { path: '/attendance/whos-where',  icon: '🗺️', label: "Who's Where" },
-            { path: '/admin/attendance',            icon: '🕐', label: 'Attendance Records' },
-            { path: '/admin/attendance/reports',    icon: '📥', label: 'Monthly Reports' },
-            { path: '/attendance/missed-checkouts', icon: '⚠️', label: 'Missed Checkouts' },
-            { path: '/admin/rota',        icon: '🗓️', label: 'Shift Roster' },
-            { path: '/admin/overtime',    icon: '⏱️', label: 'Overtime Requests' },
-            { path: '/admin/recruitment', icon: '🔍', label: 'Recruitment' },
-            { path: '/admin/appraisals',  icon: '🌟', label: 'Appraisals' },
-            { path: '/admin/exit',        icon: '🚪', label: 'Exit Requests' },
-          ]
-        },
-        {
-          id: 'attendance',
-          icon: '🕐',
-          label: 'Attendance',
-          items: [
-            { path: '/attendance/ooo/new', icon: '📤', label: 'New Away Plan' },
-            { path: '/attendance/ooo/my-requests', icon: '📋', label: 'My Away Plans' },
-            { path: '/attendance/field/assignments', icon: '📍', label: 'Field Assignments' },
-            { path: '/attendance/field/clock-in', icon: '⏰', label: 'Field Clock-In' },
-            { path: '/attendance/field/supervisor', icon: '👁️', label: 'Supervisor View' },
-          ]
-        },
-        {
-          id: 'personal',
-          icon: '👤',
-          label: 'Personal',
-          items: [
-            { path: '/documents', icon: '📄', label: 'My Documents' },
-            { path: '/fleet/my-trips', icon: '🚗', label: 'My Trips' },
-            { path: '/my-assets', icon: '💻', label: 'My Assets' },
-            { path: '/my-schedule', icon: '🗓️', label: 'My Schedule' },
-            { path: '/my-training', icon: '🎓', label: 'My Training' },
-            { path: '/payroll/my-payslips', icon: '💵', label: 'My Payslips' },
-            { path: '/dashboard', icon: '🏠', label: 'Employee View' },
-          ]
-        }
+        { id: 'approvals', icon: '✅', label: 'Approvals', items: [
+          { path: '/approvals',                icon: '📋', label: 'Leave Approvals' },
+          { path: '/attendance/review',        icon: '🕔', label: 'Attendance Review' },
+          { path: '/attendance/ooo/approvals', icon: '📤', label: 'Away Approvals' },
+          { path: '/fleet/trip-approvals',     icon: '🚗', label: 'Trip Approvals' },
+          { path: '/admin/overtime',           icon: '⏱️', label: 'Overtime Requests' },
+          { path: '/admin/exit',               icon: '🚪', label: 'Exit Requests' },
+        ]},
+        { id: 'department', icon: '👥', label: 'My Department', items: [
+          { path: '/attendance/whos-where',      icon: '🗺️', label: "Who's Where" },
+          { path: '/admin/attendance/dashboard', icon: '📡', label: 'Live Dashboard' },
+          { path: '/admin/employees',            icon: '🧑‍💼', label: 'My Staff' },
+          { path: '/team-calendar',              icon: '📅', label: 'Team Calendar' },
+          { path: '/attendance/ooo/assignments', icon: '🏟️', label: 'Team Events' },
+          { path: '/admin/rota',                 icon: '🗓️', label: 'Shift Roster' },
+          { path: '/admin/attendance',           icon: '📋', label: 'Attendance Records' },
+          { path: '/admin/attendance/reports',   icon: '📥', label: 'Monthly Reports' },
+          { path: '/admin/employee-reports',     icon: '📊', label: 'Reports' },
+          { path: '/admin/appraisals',           icon: '🌟', label: 'Appraisals' },
+          { path: '/admin/recruitment',          icon: '🔍', label: 'Recruitment' },
+          { path: '/org-chart',                  icon: '🏛️', label: 'Org Chart' },
+        ]},
+        ...meGroups(),
       ];
     }
 
     // Finance
     if (role === 'finance') {
       return [
-        {
-          id: 'payroll',
-          icon: '💵',
-          label: 'Payroll',
-          items: [
-            { path: '/payroll/approvals',      icon: '✅', label: 'Approval Inbox' },
-            { path: '/payroll/analytics',      icon: '📈', label: 'Analytics' },
-            { path: '/payroll/exports',        icon: '📤', label: 'KRA & Exports' },
-            { path: '/payroll/remittances',    icon: '🏦', label: 'Remittances' },
-            { path: '/payroll/consultants',    icon: '🤝', label: 'Consultants' },
-            { path: '/payroll/salary-changes', icon: '📝', label: 'Salary Change Log' },
-          ]
-        },
-        {
-          id: 'approvals',
-          icon: '✅',
-          label: 'Approvals',
-          items: [
-            { path: '/attendance/ooo/approvals', icon: '📤', label: 'Away Approvals' },
-          ]
-        },
-        {
-          id: 'personal',
-          icon: '👤',
-          label: 'Personal',
-          items: [
-            { path: '/documents', icon: '📄', label: 'My Documents' },
-            { path: '/payroll/my-payslips', icon: '💵', label: 'My Payslips' },
-            { path: '/attendance/ooo/new', icon: '📤', label: 'New Away Plan' },
-            { path: '/attendance/ooo/my-requests', icon: '📋', label: 'My Away Plans' },
-            { path: '/dashboard', icon: '🏠', label: 'Employee View' },
-          ]
-        }
+        { id: 'approvals', icon: '✅', label: 'Approvals', items: [
+          { path: '/payroll/approvals',        icon: '💵', label: 'Payroll Inbox' },
+          { path: '/attendance/ooo/approvals', icon: '📤', label: 'Away Approvals & Per Diem' },
+        ]},
+        { id: 'payroll', icon: '💵', label: 'Payroll', items: [
+          { path: '/payroll/exports',        icon: '📤', label: 'KRA & Exports' },
+          { path: '/payroll/remittances',    icon: '🏦', label: 'Remittances' },
+          { path: '/payroll/consultants',    icon: '🤝', label: 'Consultants' },
+          { path: '/payroll/salary-changes', icon: '📝', label: 'Salary Change Log' },
+          { path: '/payroll/analytics',      icon: '📈', label: 'Payroll Analytics' },
+        ]},
+        ...meGroups(),
       ];
     }
 
     // CEO
     if (role === 'ceo') {
       return [
-        {
-          id: 'overview',
-          icon: '🏠',
-          label: 'Overview',
-          items: [
-            { path: '/admin/dashboard',   icon: '📊', label: 'Admin Dashboard' },
-            { path: '/team-calendar',     icon: '📅', label: 'Team Calendar' },
-            { path: '/admin/analytics',   icon: '📈', label: 'HR Analytics' },
-          ]
-        },
-        {
-          id: 'people',
-          icon: '👥',
-          label: 'People',
-          items: [
-            { path: '/admin/employees',        icon: '👤', label: 'Employee Directory' },
-            { path: '/admin/employee-reports', icon: '📊', label: 'Employee Reports' },
-            { path: '/org-chart',              icon: '🏢', label: 'Org Chart' },
-          ]
-        },
-        {
-          id: 'leave',
-          icon: '🏖️',
-          label: 'Leave',
-          items: [
-            { path: '/admin/leave-balances', icon: '📋', label: 'Leave Overview' },
-            { path: '/admin/reports',        icon: '📈', label: 'Leave Reports' },
-          ]
-        },
-        {
-          id: 'attendance',
-          icon: '📅',
-          label: 'Attendance',
-          items: [
-            { path: '/admin/attendance/dashboard',  icon: '📊', label: 'Attendance Dashboard' },
-            { path: '/attendance/whos-where',  icon: '🗺️', label: "Who's Where" },
-            { path: '/admin/attendance',            icon: '📋', label: 'Staff Attendance' },
-            { path: '/admin/attendance/reports',    icon: '📥', label: 'Monthly Reports' },
-            { path: '/attendance/missed-checkouts', icon: '⚠️', label: 'Missed Checkouts' },
-            { path: '/admin/overtime',              icon: '⏱️', label: 'Overtime Requests' },
-          ]
-        },
-        {
-          id: 'people_ceo',
-          icon: '🌟',
-          label: 'People & Performance',
-          items: [
-            { path: '/admin/recruitment',  icon: '🔍', label: 'Recruitment' },
-            { path: '/admin/appraisals',   icon: '🌟', label: 'Appraisals' },
-            { path: '/admin/disciplinary', icon: '⚖️', label: 'Disciplinary & Grievance' },
-          ]
-        },
-        {
-          id: 'fleet',
-          icon: '🚗',
-          label: 'Fleet',
-          items: [
-            { path: '/fleet/dashboard',  icon: '🚗', label: 'Fleet Dashboard' },
-            { path: '/fleet/analytics',  icon: '📈', label: 'Fleet Analytics' },
-            { path: '/fleet/reports',    icon: '📊', label: 'Fleet Reports' },
-          ]
-        },
-        {
-          id: 'payroll',
-          icon: '💵',
-          label: 'Payroll',
-          items: [
-            { path: '/payroll/dashboard',  icon: '🏠', label: 'Payroll Dashboard' },
-            { path: '/payroll/approvals',  icon: '✅', label: 'Approval Inbox' },
-            { path: '/payroll/analytics',  icon: '📈', label: 'Payroll Analytics' },
-          ]
-        },
-        {
-          id: 'personal',
-          icon: '👤',
-          label: 'Personal',
-          items: [
-            { path: '/documents',           icon: '📄', label: 'My Documents' },
-            { path: '/payroll/my-payslips', icon: '💵', label: 'My Payslips' },
-            { path: '/dashboard',           icon: '🏠', label: 'Employee View' },
-          ]
-        }
+        { id: 'overview', icon: '🏠', label: 'Overview', items: [
+          { path: '/admin/dashboard',       icon: '📊', label: 'Dashboard' },
+          { path: '/attendance/whos-where', icon: '🗺️', label: "Who's Where" },
+          { path: '/admin/analytics',       icon: '📈', label: 'HR Analytics' },
+          { path: '/team-calendar',         icon: '📅', label: 'Team Calendar' },
+        ]},
+        { id: 'approvals', icon: '✅', label: 'Approvals', items: [
+          { path: '/payroll/approvals', icon: '💵', label: 'Payroll Inbox' },
+          { path: '/admin/overtime',    icon: '⏱️', label: 'Overtime Requests' },
+        ]},
+        { id: 'people', icon: '👥', label: 'People', items: [
+          { path: '/admin/employees',        icon: '🧑‍💼', label: 'Employee Directory' },
+          { path: '/org-chart',              icon: '🏛️', label: 'Org Chart' },
+          { path: '/admin/employee-reports', icon: '📊', label: 'Employee Reports' },
+          { path: '/admin/recruitment',      icon: '🔍', label: 'Recruitment' },
+          { path: '/admin/appraisals',       icon: '🌟', label: 'Appraisals' },
+          { path: '/admin/disciplinary',     icon: '⚖️', label: 'Disciplinary & Grievance' },
+        ]},
+        { id: 'leave-attendance', icon: '🕐', label: 'Leave & Attendance', items: [
+          { path: '/admin/leave-balances',       icon: '🏖️', label: 'Leave Overview' },
+          { path: '/admin/reports',              icon: '📈', label: 'Leave Reports' },
+          { path: '/admin/attendance',           icon: '📋', label: 'Attendance Records' },
+          { path: '/admin/attendance/dashboard', icon: '📡', label: 'Live Dashboard' },
+          { path: '/admin/attendance/reports',   icon: '📥', label: 'Monthly Reports' },
+        ]},
+        { id: 'payroll', icon: '💵', label: 'Payroll', items: [
+          { path: '/payroll/dashboard',      icon: '📊', label: 'Payroll Runs' },
+          { path: '/payroll/analytics',      icon: '📈', label: 'Payroll Analytics' },
+          { path: '/payroll/salary-changes', icon: '📝', label: 'Salary Change Log' },
+        ]},
+        { id: 'fleet', icon: '🚗', label: 'Fleet', items: [
+          { path: '/fleet/dashboard', icon: '📊', label: 'Fleet Dashboard' },
+          { path: '/fleet/analytics', icon: '📈', label: 'Fleet Analytics' },
+          { path: '/fleet/reports',   icon: '📋', label: 'Fleet Reports' },
+        ]},
+        ...meGroups(),
+      ];
+    }
+
+    // Fleet manager
+    if (role === 'fleet_manager') {
+      return [
+        { id: 'approvals', icon: '✅', label: 'Approvals', items: [
+          { path: '/fleet/trip-approvals', icon: '🚗', label: 'Trip Approvals' },
+        ]},
+        { id: 'fleet', icon: '🚗', label: 'Fleet', items: FLEET_ALL },
+        ...meGroups(),
       ];
     }
 
     // Driver
     if (role === 'driver') {
       return [
-        {
-          id: 'driver',
-          icon: '🚗',
-          label: 'Driver',
-          items: [
-            { path: '/fleet/driver-dashboard', icon: '📊', label: 'My Dashboard' },
-            { path: '/fleet/my-trips', icon: '📋', label: 'My Trips' },
-            { path: '/fleet/fuel', icon: '⛽', label: 'Fuel Records' },
-            { path: '/fleet/inspections', icon: '🔍', label: 'Inspections' },
-          ]
-        },
-        {
-          id: 'attendance',
-          icon: '🕐',
-          label: 'Attendance',
-          items: [
-            { path: '/attendance/ooo/new', icon: '📤', label: 'New Away Plan' },
-            { path: '/attendance/ooo/my-requests', icon: '📋', label: 'My Away Plans' },
-            { path: '/attendance/field/clock-in', icon: '⏰', label: 'Field Clock-In' },
-            { path: '/attendance/face-registration', icon: '🤳', label: 'Register My Face' },
-          ]
-        },
-        {
-          id: 'personal',
-          icon: '👤',
-          label: 'Personal',
-          items: [
-            { path: '/dashboard', icon: '🏠', label: 'Employee View' },
-            { path: '/documents', icon: '📄', label: 'My Documents' },
-          ]
-        }
+        { id: 'driver', icon: '🚗', label: 'Driving', items: [
+          { path: '/fleet/driver-dashboard', icon: '📊', label: 'My Driver Dashboard' },
+          { path: '/fleet/fuel',             icon: '⛽', label: 'Fuel Records' },
+          { path: '/fleet/inspections',      icon: '🔍', label: 'Inspections' },
+        ]},
+        ...meGroups(),
       ];
     }
 
-    // Fleet Manager
-    if (role === 'fleet_manager') {
-      return [
-        {
-          id: 'fleet',
-          icon: '🚗',
-          label: 'Fleet Management',
-          items: [
-            { path: '/fleet/dashboard', icon: '📊', label: 'Dashboard' },
-            { path: '/fleet/vehicles', icon: '🚙', label: 'Vehicles' },
-            { path: '/fleet/drivers', icon: '🪪', label: 'Drivers' },
-            { path: '/fleet/assignments', icon: '📋', label: 'Assignments' },
-            { path: '/fleet/requests', icon: '📝', label: 'All Requests' },
-            { path: '/fleet/fuel', icon: '⛽', label: 'Fuel Records' },
-            { path: '/fleet/maintenance', icon: '🔧', label: 'Maintenance' },
-            { path: '/fleet/inspections', icon: '🔍', label: 'Inspections' },
-            { path: '/fleet/compliance', icon: '🛡️', label: 'Compliance' },
-            { path: '/fleet/analytics', icon: '📈', label: 'Analytics' },
-            { path: '/fleet/reports', icon: '📋', label: 'Reports & Export' },
-            { path: '/fleet/budget', icon: '💰', label: 'Budget & TCO' },
-          ]
-        },
-        {
-          id: 'approvals',
-          icon: '✅',
-          label: 'Approvals',
-          items: [
-            { path: '/approvals', icon: '📋', label: 'Leave Approvals' },
-          ]
-        },
-        {
-          id: 'attendance',
-          icon: '🕐',
-          label: 'Attendance',
-          items: [
-            { path: '/attendance/ooo/new', icon: '📤', label: 'New Away Plan' },
-            { path: '/attendance/ooo/my-requests', icon: '📋', label: 'My Away Plans' },
-            { path: '/attendance/field/clock-in', icon: '⏰', label: 'Field Clock-In' },
-            { path: '/attendance/face-registration', icon: '🤳', label: 'Register My Face' },
-          ]
-        },
-        {
-          id: 'personal',
-          icon: '👤',
-          label: 'Personal',
-          items: [
-            { path: '/documents', icon: '📄', label: 'My Documents' },
-            { path: '/fleet/my-trips', icon: '🚗', label: 'My Trips' },
-            { path: '/dashboard', icon: '🏠', label: 'Employee View' },
-          ]
-        }
-      ];
-    }
-
-    // HR Admin and Super Admin - Full access
+    // Auditor — read-only; only pages auditors may open
     if (role === 'auditor') {
       return [
         { id: 'overview', icon: '🏠', label: 'Overview', items: [
-          { path: '/admin/dashboard', icon: '📊', label: 'Admin Dashboard' },
+          { path: '/admin/dashboard',       icon: '📊', label: 'Dashboard' },
+          { path: '/attendance/whos-where', icon: '🗺️', label: "Who's Where" },
+          { path: '/admin/analytics',       icon: '📈', label: 'HR Analytics' },
         ]},
-        { id: 'staff', icon: '👥', label: 'Staff Management', items: [
-          { path: '/admin/users',             icon: '👤', label: 'Users' },
-          { path: '/admin/employees',         icon: '🧑‍💼', label: 'Employee Profiles' },
-          { path: '/admin/staff-cards',       icon: '🪪', label: 'Staff ID Cards' },
-          { path: '/org-chart',               icon: '🏛️', label: 'Org Chart' },
-          { path: '/admin/contracts',         icon: '📄', label: 'Contracts & Onboarding' },
-          { path: '/admin/assets',            icon: '💻', label: 'Asset Management' },
-          { path: '/admin/exit',              icon: '🚪', label: 'Exit Management' },
-          { path: '/admin/employee-reports',  icon: '📊', label: 'Employee Reports' },
-          { path: '/admin/documents',         icon: '📁', label: 'Documents' },
+        { id: 'people', icon: '👥', label: 'People', items: [
+          { path: '/admin/users',            icon: '👤', label: 'Users' },
+          { path: '/admin/employees',        icon: '🧑‍💼', label: 'Employee Profiles' },
+          { path: '/org-chart',              icon: '🏛️', label: 'Org Chart' },
+          { path: '/admin/contracts',        icon: '📄', label: 'Contracts & Onboarding' },
+          { path: '/admin/exit',             icon: '🚪', label: 'Exit Management' },
+          { path: '/admin/documents',        icon: '📁', label: 'Documents' },
+          { path: '/admin/assets',           icon: '💻', label: 'Asset Management' },
+          { path: '/admin/employee-reports', icon: '📊', label: 'Employee Reports' },
         ]},
-        { id: 'leave', icon: '📋', label: 'Leave Management', items: [
-          { path: '/approvals',              icon: '✅', label: 'Approvals' },
-          { path: '/admin/leave-types',      icon: '📝', label: 'Leave Types' },
-          { path: '/admin/leave-balances',   icon: '💰', label: 'Leave Balances' },
-          { path: '/team-calendar',          icon: '📅', label: 'Team Calendar' },
+        { id: 'leave', icon: '🏖️', label: 'Leave', items: [
+          { path: '/approvals',            icon: '📋', label: 'Leave Requests' },
+          { path: '/admin/leave-balances', icon: '💰', label: 'Leave Balances' },
+          { path: '/admin/leave-types',    icon: '📝', label: 'Leave Types' },
+          { path: '/team-calendar',        icon: '📅', label: 'Team Calendar' },
+          { path: '/admin/reports',        icon: '📈', label: 'Leave Reports' },
         ]},
         { id: 'attendance', icon: '🕐', label: 'Attendance', items: [
-          { path: '/admin/attendance/dashboard',   icon: '📡', label: 'Live Dashboard' },
-          { path: '/attendance/whos-where',   icon: '🗺️', label: "Who's Where" },
-          { path: '/admin/attendance',             icon: '📊', label: 'Records' },
-          { path: '/admin/attendance/reports',     icon: '📥', label: 'Monthly Reports' },
-          { path: '/admin/rota',                   icon: '🗓️', label: 'Shift Roster' },
-          { path: '/admin/overtime',               icon: '⏱️', label: 'Overtime Requests' },
-          { path: '/attendance/field/assignments', icon: '📍', label: 'Field Assignments' },
-          { path: '/attendance/field/supervisor',  icon: '👁️', label: 'Supervisor View' },
-        ]},
-        { id: 'fleet', icon: '🚗', label: 'Fleet Management', items: [
-          { path: '/fleet/dashboard',    icon: '📊', label: 'Dashboard' },
-          { path: '/fleet/vehicles',     icon: '🚙', label: 'Vehicles' },
-          { path: '/fleet/drivers',      icon: '🪪', label: 'Drivers' },
-          { path: '/fleet/assignments',  icon: '📋', label: 'Assignments' },
-          { path: '/fleet/requests',     icon: '📝', label: 'All Requests' },
-          { path: '/fleet/fuel',         icon: '⛽', label: 'Fuel Records' },
-          { path: '/fleet/maintenance',  icon: '🔧', label: 'Maintenance' },
-          { path: '/fleet/inspections',  icon: '🔍', label: 'Inspections' },
-          { path: '/fleet/compliance',   icon: '🛡️', label: 'Compliance' },
-          { path: '/fleet/analytics',    icon: '📈', label: 'Analytics' },
-          { path: '/fleet/reports',      icon: '📋', label: 'Reports & Export' },
-          { path: '/fleet/budget',       icon: '💰', label: 'Budget & TCO' },
+          { path: '/admin/attendance',           icon: '📋', label: 'Attendance Records' },
+          { path: '/admin/attendance/dashboard', icon: '📡', label: 'Live Dashboard' },
+          { path: '/admin/attendance/reports',   icon: '📥', label: 'Monthly Reports' },
+          { path: '/admin/rota',                 icon: '🗓️', label: 'Shift Roster' },
         ]},
         { id: 'payroll', icon: '💵', label: 'Payroll', items: [
-          { path: '/payroll/dashboard',       icon: '📊', label: 'Payroll Runs' },
-          { path: '/payroll/approvals',       icon: '✅', label: 'Approvals Inbox' },
-          { path: '/payroll/employees',       icon: '👤', label: 'Employee Profiles' },
-          { path: '/payroll/exports',         icon: '📤', label: 'KRA & Exports' },
-          { path: '/payroll/analytics',       icon: '📈', label: 'Analytics' },
-          { path: '/payroll/remittances',     icon: '🏦', label: 'Remittances' },
-          { path: '/payroll/consultants',     icon: '🤝', label: 'Consultants' },
-          { path: '/payroll/salary-changes',  icon: '📝', label: 'Salary Change Log' },
-          { path: '/payroll/ghost-check',     icon: '👻', label: 'Ghost Worker Check' },
+          { path: '/payroll/dashboard', icon: '📊', label: 'Payroll Runs' },
+          { path: '/payroll/employees', icon: '🧾', label: 'Pay & Tax Details' },
+          { path: '/payroll/exports',   icon: '📤', label: 'KRA & Exports' },
+          { path: '/admin/benefits',    icon: '🏥', label: 'Benefits' },
         ]},
-        { id: 'benefits', icon: '🏥', label: 'Benefits', items: [
-          { path: '/admin/benefits', icon: '🏥', label: 'Benefits Administration' },
+        { id: 'performance', icon: '🌟', label: 'Performance', items: [
+          { path: '/admin/appraisals',   icon: '🌟', label: 'Appraisals' },
+          { path: '/admin/training',     icon: '🎓', label: 'Training & Development' },
+          { path: '/admin/disciplinary', icon: '⚖️', label: 'Disciplinary & Grievance' },
         ]},
-        { id: 'people', icon: '🌟', label: 'People & Performance', items: [
-          { path: '/admin/recruitment',   icon: '🔍', label: 'Recruitment' },
-          { path: '/admin/appraisals',    icon: '🌟', label: 'Appraisals' },
-          { path: '/admin/disciplinary',  icon: '⚖️', label: 'Disciplinary & Grievance' },
-          { path: '/admin/training',      icon: '🎓', label: 'Training & Development' },
-          { path: '/admin/announcements', icon: '📢', label: 'Announcements' },
+        { id: 'fleet', icon: '🚗', label: 'Fleet', items: FLEET_ALL.filter(i => !['/fleet/fuel', '/fleet/inspections'].includes(i.path)) },
+        { id: 'settings', icon: '⚙️', label: 'Settings', items: [
+          { path: '/admin/geofence', icon: '📍', label: 'Office Locations' },
+          { path: '/admin/holidays', icon: '🗓️', label: 'Public Holidays' },
+          { path: '/admin/settings', icon: '🔧', label: 'System Settings' },
         ]},
-        { id: 'reports', icon: '📊', label: 'Reports & Data', items: [
-          { path: '/admin/reports',   icon: '📈', label: 'Analytics' },
-          { path: '/admin/holidays',  icon: '🗓️', label: 'Public Holidays' },
-        ]},
-        { id: 'personal', icon: '👤', label: 'Personal', items: [
-          { path: '/documents',           icon: '📄', label: 'My Documents' },
-          { path: '/payroll/my-payslips', icon: '💵', label: 'My Payslips' },
-          { path: '/dashboard',           icon: '🏠', label: 'Employee View' },
-        ]},
+        ...meGroups(),
       ];
     }
 
-    if (role === 'hr_admin' || role === 'super_admin') {
-      return [
-        {
-          id: 'overview',
-          icon: '🏠',
-          label: 'Overview',
-          items: [
-            { path: '/admin/dashboard', icon: '📊', label: 'Admin Dashboard' },
-          ]
-        },
-        {
-          id: 'staff',
-          icon: '👥',
-          label: 'Staff Management',
-          items: [
-            { path: '/admin/users', icon: '👤', label: 'Users' },
-            { path: '/admin/employees', icon: '🧑‍💼', label: 'Employee Profiles' },
-            { path: '/admin/staff-cards', icon: '🪪', label: 'Staff ID Cards' },
-            { path: '/org-chart', icon: '🏛️', label: 'Org Chart' },
-            { path: '/admin/contracts', icon: '📄', label: 'Contracts & Onboarding' },
-            { path: '/admin/assets', icon: '💻', label: 'Asset Management' },
-            { path: '/admin/exit', icon: '🚪', label: 'Exit Management' },
-            { path: '/admin/employee-reports', icon: '📊', label: 'Employee Reports' },
-            { path: '/admin/documents', icon: '📁', label: 'Documents' },
-          ]
-        },
-        {
-          id: 'leave',
-          icon: '📋',
-          label: 'Leave Management',
-          items: [
-            { path: '/approvals', icon: '✅', label: 'Approvals' },
-            { path: '/admin/leave-types', icon: '📝', label: 'Leave Types' },
-            { path: '/admin/leave-balances', icon: '💰', label: 'Leave Balances' },
-            { path: '/team-calendar', icon: '📅', label: 'Team Calendar' },
-          ]
-        },
-        {
-          id: 'attendance',
-          icon: '🕐',
-          label: 'Attendance',
-          items: [
-            { path: '/admin/attendance/dashboard', icon: '📡', label: 'Live Dashboard' },
-            { path: '/attendance/whos-where', icon: '🗺️', label: "Who's Where" },
-            { path: '/admin/attendance', icon: '📊', label: 'Records' },
-            { path: '/admin/attendance/reports',   icon: '📥', label: 'Monthly Reports' },
-            { path: '/attendance/review', icon: '🕔', label: 'Attendance Review' },
-            { path: '/admin/rota', icon: '🗓️', label: 'Shift Roster' },
-            { path: '/admin/overtime', icon: '⏱️', label: 'Overtime Requests' },
-            { path: '/admin/geofence', icon: '📍', label: 'Office Locations' },
-            { path: '/attendance/ooo/assignments', icon: '📋', label: 'Team Events' },
-            { path: '/attendance/ooo/approvals', icon: '📤', label: 'Away Approvals' },
-            { path: '/attendance/per-diem', icon: '💳', label: 'Per Diem' },
-            { path: '/attendance/field/assignments',    icon: '📍', label: 'Field Assignments' },
-            { path: '/attendance/field/supervisor',    icon: '👁️', label: 'Supervisor View' },
-            { path: '/attendance/selfie-verification', icon: '🔍', label: 'Selfie Verification' },
-            { path: '/attendance/face-registration',   icon: '🤳', label: 'Register My Face' },
-          ]
-        },
-        {
-          id: 'fleet',
-          icon: '🚗',
-          label: 'Fleet Management',
-          items: [
-            { path: '/fleet/dashboard', icon: '📊', label: 'Dashboard' },
-            { path: '/fleet/vehicles', icon: '🚙', label: 'Vehicles' },
-            { path: '/fleet/drivers', icon: '🪪', label: 'Drivers' },
-            { path: '/fleet/assignments', icon: '📋', label: 'Assignments' },
-            { path: '/fleet/requests', icon: '📝', label: 'All Requests' },
-            { path: '/fleet/fuel', icon: '⛽', label: 'Fuel Records' },
-            { path: '/fleet/maintenance', icon: '🔧', label: 'Maintenance' },
-            { path: '/fleet/inspections', icon: '🔍', label: 'Inspections' },
-            { path: '/fleet/compliance', icon: '🛡️', label: 'Compliance' },
-            { path: '/fleet/analytics', icon: '📈', label: 'Analytics' },
-            { path: '/fleet/reports', icon: '📋', label: 'Reports & Export' },
-            { path: '/fleet/budget', icon: '💰', label: 'Budget & TCO' },
-          ]
-        },
-        {
-          id: 'payroll',
-          icon: '💵',
-          label: 'Payroll',
-          items: [
-            { path: '/payroll/dashboard',      icon: '📊', label: 'Payroll Runs' },
-            { path: '/payroll/approvals',      icon: '✅', label: 'Approvals Inbox' },
-            { path: '/payroll/employees',      icon: '👤', label: 'Employee Profiles' },
-            { path: '/payroll/exports',        icon: '📤', label: 'KRA & Exports' },
-            { path: '/payroll/analytics',      icon: '📈', label: 'Analytics' },
-            { path: '/payroll/remittances',    icon: '🏦', label: 'Remittances' },
-            { path: '/payroll/consultants',    icon: '🤝', label: 'Consultants' },
-            { path: '/payroll/salary-changes', icon: '📝', label: 'Salary Change Log' },
-            { path: '/payroll/ghost-check',    icon: '👻', label: 'Ghost Worker Check' },
-          ]
-        },
-        {
-          id: 'benefits',
-          icon: '🏥',
-          label: 'Benefits',
-          items: [
-            { path: '/admin/benefits', icon: '🏥', label: 'Benefits Administration' },
-          ]
-        },
-        {
-          id: 'people',
-          icon: '🌟',
-          label: 'People & Performance',
-          items: [
-            { path: '/admin/recruitment',   icon: '🔍', label: 'Recruitment' },
-            { path: '/admin/appraisals',    icon: '🌟', label: 'Appraisals' },
-            { path: '/admin/disciplinary',  icon: '⚖️', label: 'Disciplinary & Grievance' },
-            { path: '/admin/training',      icon: '🎓', label: 'Training & Development' },
-            { path: '/admin/announcements', icon: '📢', label: 'Announcements' },
-          ]
-        },
-        {
-          id: 'reports',
-          icon: '📊',
-          label: 'Reports & Data',
-          items: [
-            { path: '/admin/reports', icon: '📈', label: 'Analytics' },
-            { path: '/admin/holidays', icon: '🗓️', label: 'Public Holidays' },
-            { path: '/admin/bulk-operations', icon: '📦', label: 'Bulk Operations' },
-          ]
-        },
-        {
-          id: 'settings',
-          icon: '⚙️',
-          label: 'System',
-          items: [
-            { path: '/admin/settings', icon: '🔧', label: 'Settings' },
-          ]
-        },
-        {
-          id: 'personal',
-          icon: '👤',
-          label: 'Personal',
-          items: [
-            { path: '/documents', icon: '📄', label: 'My Documents' },
-            { path: '/fleet/my-trips', icon: '🚗', label: 'My Trips' },
-            { path: '/attendance/ooo/new', icon: '📤', label: 'New Away Plan' },
-            { path: '/attendance/ooo/my-requests', icon: '📋', label: 'My Away Plans' },
-            { path: '/attendance/field/clock-in', icon: '⏰', label: 'Field Clock-In' },
-            { path: '/payroll/my-payslips', icon: '💵', label: 'My Payslips' },
-            { path: '/my-assets', icon: '💻', label: 'My Assets' },
-            { path: '/my-schedule', icon: '🗓️', label: 'My Schedule' },
-            { path: '/my-training', icon: '🎓', label: 'My Training' },
-            { path: '/announcements', icon: '📢', label: 'Announcements' },
-            { path: '/my-appraisal', icon: '🌟', label: 'My Appraisal' },
-            { path: '/my-benefits', icon: '🏥', label: 'My Benefits' },
-            { path: '/dashboard', icon: '🏠', label: 'Employee View' },
-          ]
-        }
-      ];
-    }
-
-    // Default - regular employees (flat list, no collapsible groups)
+    // Staff: a few short sections; Sign In / Out stands on its own
     return [
-      { id: 'dashboard',    icon: '🏠', label: 'Dashboard',        items: [{ path: '/dashboard',                    icon: '🏠', label: 'Dashboard' }] },
-      { id: 'attendance',   icon: '🕐', label: 'Attendance',        items: [{ path: '/attendance',                   icon: '🕐', label: 'Attendance' }] },
-      { id: 'leave-req',    icon: '📝', label: 'Request Leave',     items: [{ path: '/request-leave',                icon: '📝', label: 'Request Leave' }] },
-      { id: 'leave-hist',   icon: '📋', label: 'Leave History',     items: [{ path: '/leave-history',                icon: '📋', label: 'Leave History' }] },
-      { id: 'ooo-new',      icon: '📤', label: 'New Away Plan',       items: [{ path: '/attendance/ooo/new',           icon: '📤', label: 'New Away Plan' }] },
-      { id: 'ooo-list',     icon: '📑', label: 'My Away Plans',            items: [{ path: '/attendance/ooo/my-requests',   icon: '📑', label: 'My Away Plans' }] },
-      { id: 'field-in',     icon: '⏰', label: 'Field Clock-In',    items: [{ path: '/attendance/field/clock-in',    icon: '⏰', label: 'Field Clock-In' }] },
-      { id: 'face-reg',     icon: '🤳', label: 'Face Registration',  items: [{ path: '/attendance/face-registration', icon: '🤳', label: 'Register My Face' }] },
-      { id: 'my-trips',     icon: '🚗', label: 'My Trip Requests',  items: [{ path: '/fleet/my-trips',               icon: '🚗', label: 'My Trip Requests' }] },
-      { id: 'req-trip',     icon: '➕', label: 'Request Trip',      items: [{ path: '/fleet/trip-request/new',       icon: '➕', label: 'Request Trip' }] },
-      { id: 'documents',    icon: '📄', label: 'My Documents',      items: [{ path: '/documents',                    icon: '📄', label: 'My Documents' }] },
-      { id: 'payslips',      icon: '💵', label: 'My Payslips',      items: [{ path: '/payroll/my-payslips',  icon: '💵', label: 'My Payslips' }] },
-      { id: 'reports',       icon: '📊', label: 'My Reports',       items: [{ path: '/reports',              icon: '📊', label: 'My Reports' }] },
-      { id: 'announcements', icon: '📢', label: 'Announcements',    items: [{ path: '/announcements',        icon: '📢', label: 'Announcements' }] },
-      { id: 'my-assets',     icon: '💻', label: 'My Assets',         items: [{ path: '/my-assets',            icon: '💻', label: 'My Assets' }] },
-      { id: 'my-schedule',   icon: '🗓️', label: 'My Schedule',       items: [{ path: '/my-schedule',          icon: '🗓️', label: 'My Schedule' }] },
-      { id: 'my-training',   icon: '🎓', label: 'My Training',        items: [{ path: '/my-training',          icon: '🎓', label: 'My Training' }] },
-      { id: 'appraisal',     icon: '🌟', label: 'My Appraisal',     items: [{ path: '/my-appraisal',         icon: '🌟', label: 'My Appraisal' }] },
-      { id: 'my-benefits',   icon: '🏥', label: 'My Benefits',        items: [{ path: '/my-benefits',          icon: '🏥', label: 'My Benefits' }] },
-      { id: 'exit',          icon: '🚪', label: 'Exit / Resignation',items: [{ path: '/exit/request',        icon: '🚪', label: 'Exit / Resignation' }] },
+      { id: 'home',     icon: '🏠', label: 'Home',          items: [{ path: '/dashboard',  icon: '🏠', label: 'Home' }] },
+      { id: 'sign-in',  icon: '🕐', label: 'Sign In / Out', items: [{ path: '/attendance', icon: '🕐', label: 'Sign In / Out' }] },
+      ...meGroups(ME.filter(i => i.path !== '/attendance')).map(g => g.id === 'me' ? { ...g, label: 'My Time & Requests', icon: '🗂️' } : g),
+      { id: 'announcements', icon: '📢', label: 'Announcements', items: [{ path: '/announcements', icon: '📢', label: 'Announcements' }] },
+      { id: 'my-reports',    icon: '📊', label: 'My Reports',    items: [{ path: '/reports',       icon: '📊', label: 'My Reports' }] },
     ];
   };
 
-  // Merge primary and secondary role menu groups
+  // Merge primary and secondary role menu groups. Everyone already has the
+  // staff sections ("Me", "My Records"), so a second role of employee adds nothing.
   const getMenuGroups = (): MenuGroup[] => {
     const primary = getMenuGroupsForRole(profile?.role);
-    if (!profile?.secondary_role) return primary;
+    if (!profile?.secondary_role || profile.secondary_role === 'employee') return primary;
 
     const secondary = getMenuGroupsForRole(profile.secondary_role);
     const merged: MenuGroup[] = [...primary.map(g => ({ ...g, items: [...g.items] }))];
@@ -680,7 +434,9 @@ export const AdminSidebar = ({ isOpen = false, onClose: _onClose, onNavigate }: 
         }
       }
     }
-    return merged;
+    // "Me" and "My Records" stay at the bottom
+    const personal = (g: MenuGroup) => g.id === 'me' || g.id === 'my-records';
+    return [...merged.filter(g => !personal(g)), ...merged.filter(personal)];
   };
 
   const menuGroups = getMenuGroups();
@@ -699,11 +455,12 @@ export const AdminSidebar = ({ isOpen = false, onClose: _onClose, onNavigate }: 
 
       <div className={`sidebar ${isCollapsed ? 'sidebar-collapsed' : ''} ${isOpen ? 'sidebar-open' : ''}`}>
       <div className="sidebar-header">
-        <h1 className="sidebar-title">
-          {profile?.role === 'hod' ? 'Department Manager' : 'FKF HR Admin'}
-        </h1>
+        <h1 className="sidebar-title">FKF HR</h1>
         <p className="sidebar-subtitle">
-          {profile?.role === 'hod' ? 'Department Management' : 'System Administration'}
+          {({
+            hr_admin: 'HR Administration', super_admin: 'System Administration', hod: 'Department Management',
+            finance: 'Finance', ceo: 'Executive', fleet_manager: 'Fleet Management', auditor: 'Audit (read-only)',
+          } as Record<string, string>)[profile?.role ?? ''] ?? 'Staff Portal'}
         </p>
       </div>
       

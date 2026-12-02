@@ -5,9 +5,10 @@ import { getLeaveRequests, cancelLeaveRequest } from '../../services/leaveServic
 import { generateLeaveCertificate } from '../../services/pdfService';
 import { supabase } from '../../lib/supabaseClient';
 import type { LeaveRequest, LeaveRequestStatus } from '../../types';
+import { AdminSidebar } from '../admin/AdminSidebar';
 
 export const LeaveHistory = () => {
-  const { user, profile, signOut } = useAuth();
+  const { user, profile } = useAuth();
   const navigate = useNavigate();
   const [requests, setRequests] = useState<LeaveRequest[]>([]);
   const [loading, setLoading] = useState(true);
@@ -140,91 +141,7 @@ export const LeaveHistory = () => {
   return (
     <div className="app">
       {/* Enhanced Sidebar */}
-      <div className="sidebar">
-        <div className="sidebar-header">
-          <h1 className="sidebar-title">FKF HR</h1>
-          <p className="sidebar-subtitle">Leave Management System</p>
-        </div>
-        
-        <nav className="sidebar-nav">
-          <div className="nav-item">
-            <button 
-              onClick={() => navigate('/dashboard')}
-              className="nav-link nav-link-inactive w-full text-left"
-            >
-              <span className="nav-icon">🏠</span>
-              Dashboard
-            </button>
-          </div>
-          <div className="nav-item">
-            <button 
-              onClick={() => navigate('/request-leave')}
-              className="nav-link nav-link-inactive w-full text-left"
-            >
-              <span className="nav-icon">📝</span>
-              Request Leave
-            </button>
-          </div>
-          <div className="nav-item">
-            <button 
-              onClick={() => navigate('/leave-history')}
-              className="nav-link nav-link-active w-full text-left"
-            >
-              <span className="nav-icon">📊</span>
-              Leave History
-            </button>
-          </div>
-          <div className="nav-item">
-            <button 
-              onClick={() => navigate('/documents')}
-              className="nav-link nav-link-inactive w-full text-left"
-            >
-              <span className="nav-icon">📄</span>
-              My Documents
-            </button>
-          </div>
-          {user?.user_metadata?.role === 'hod' && (
-            <div className="nav-item">
-              <button 
-                onClick={() => navigate('/approvals')}
-                className="nav-link nav-link-inactive w-full text-left"
-              >
-                <span className="nav-icon">✓</span>
-                Approvals
-              </button>
-            </div>
-          )}
-        </nav>
-
-        <div className="sidebar-footer">
-          <div className="user-profile">
-            <div className="user-avatar">
-              {profile?.first_name?.charAt(0)?.toUpperCase() || ''}{profile?.last_name?.charAt(0)?.toUpperCase() || ''}
-            </div>
-            <div className="user-info">
-              <div className="user-name">
-                {profile?.first_name} {profile?.last_name}
-              </div>
-              <div className="user-role">
-                {profile?.role === 'super_admin' ? 'SUPER ADMIN' : 
-                 profile?.role === 'hr_admin' ? 'HR ADMIN' :
-                 profile?.role === 'hod' ? 'HEAD OF DEPARTMENT' :
-                 'EMPLOYEE'}
-              </div>
-            </div>
-          </div>
-          <button
-            onClick={async () => {
-              await signOut();
-              navigate('/login');
-            }}
-            className="btn btn-outline mt-3 w-full sign-out-btn"
-          >
-            <span className="nav-icon">🚪</span>
-            Sign Out
-          </button>
-        </div>
-      </div>
+      <AdminSidebar />
 
       <div className="content">
         <div className="page-header enhanced-header">

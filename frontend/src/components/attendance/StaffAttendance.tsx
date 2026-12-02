@@ -1,5 +1,4 @@
 import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
 import {
   getTodayAttendance,
@@ -25,10 +24,10 @@ import {
   verifyFace,
   type VerificationResult,
 } from '../../services/faceVerificationService';
+import { AdminSidebar } from '../admin/AdminSidebar';
 
 export const StaffAttendance = () => {
-  const { user, profile, signOut } = useAuth();
-  const navigate = useNavigate();
+  const { user } = useAuth();
   const [todayAttendance, setTodayAttendance] = useState<AttendanceRecord | null>(null);
   const [recentHistory, setRecentHistory] = useState<AttendanceRecord[]>([]);
   const [stats, setStats] = useState<any>(null);
@@ -352,10 +351,6 @@ export const StaffAttendance = () => {
     return `${hours}h ${minutes}m`;
   };
 
-  const handleSignOut = async () => {
-    await signOut();
-    navigate('/login');
-  };
 
   if (loading) {
     return (
@@ -374,145 +369,7 @@ export const StaffAttendance = () => {
     <>
     <div className="app">
       {/* Sidebar */}
-      <div className="sidebar">
-        <div className="sidebar-header">
-          <h1 className="sidebar-title">FKF HR</h1>
-          <p className="sidebar-subtitle">Leave Management System</p>
-        </div>
-        
-        <nav className="sidebar-nav">
-          {(profile?.role === 'hr_admin' || profile?.role === 'super_admin') && (
-            <>
-              <div className="nav-item">
-                <button 
-                  onClick={() => navigate('/admin/dashboard')}
-                  className="nav-link nav-link-inactive w-full text-left"
-                >
-                  <span className="nav-icon">🏛️</span>
-                  Admin Dashboard
-                </button>
-              </div>
-              <div className="nav-divider"></div>
-            </>
-          )}
-          
-          <div className="nav-item">
-            <button 
-              onClick={() => navigate('/dashboard')}
-              className="nav-link nav-link-inactive w-full text-left"
-            >
-              <span className="nav-icon">🏠</span>
-              Dashboard
-            </button>
-          </div>
-          <div className="nav-item">
-            <button 
-              onClick={() => navigate('/request-leave')}
-              className="nav-link nav-link-inactive w-full text-left"
-            >
-              <span className="nav-icon">📝</span>
-              Request Leave
-            </button>
-          </div>
-          <div className="nav-item">
-            <button 
-              onClick={() => navigate('/attendance')}
-              className="nav-link nav-link-active w-full text-left"
-            >
-              <span className="nav-icon">🕐</span>
-              Attendance
-            </button>
-          </div>
-          {(profile?.role === 'hod' || profile?.role === 'hr_admin' || profile?.role === 'super_admin') && (
-            <>
-              <div className="nav-item">
-                <button 
-                  onClick={() => navigate('/approvals')}
-                  className="nav-link nav-link-inactive w-full text-left"
-                >
-                  <span className="nav-icon">✅</span>
-                  Approvals
-                </button>
-              </div>
-              <div className="nav-item">
-                <button 
-                  onClick={() => navigate('/team-calendar')}
-                  className="nav-link nav-link-inactive w-full text-left"
-                >
-                  <span className="nav-icon">📅</span>
-                  Team Calendar
-                </button>
-              </div>
-            </>
-          )}
-        </nav>
-        
-        <div className="sidebar-footer">
-          <div style={{
-            display: 'flex', alignItems: 'center', gap: '0.75rem',
-            padding: '0.75rem', borderRadius: '10px',
-            background: 'rgba(255,255,255,0.08)',
-            border: '1px solid rgba(255,255,255,0.12)',
-            marginBottom: '0.75rem'
-          }}>
-            <div style={{
-              width: '2.5rem', height: '2.5rem', borderRadius: '50%', flexShrink: 0,
-              background: 'linear-gradient(135deg, #3b82f6, #6366f1)',
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-              fontSize: '0.9rem', fontWeight: 700, color: 'white',
-              border: '2px solid rgba(255,255,255,0.25)',
-              boxShadow: '0 2px 8px rgba(0,0,0,0.3)'
-            }}>
-              {profile?.first_name?.charAt(0)?.toUpperCase() || ''}{profile?.last_name?.charAt(0)?.toUpperCase() || ''}
-            </div>
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{
-                fontWeight: 700, color: 'white', fontSize: '0.875rem',
-                whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
-                lineHeight: 1.3
-              }} title={`${profile?.first_name} ${profile?.last_name}`}>
-                {profile?.first_name} {profile?.last_name}
-              </div>
-              <div style={{
-                fontSize: '0.72rem', color: 'rgba(255,255,255,0.7)',
-                whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
-                lineHeight: 1.3, marginTop: '1px',
-                textTransform: 'uppercase', letterSpacing: '0.04em'
-              }}>
-                {profile?.role === 'super_admin' ? 'System Administrator' :
-                 profile?.role === 'hr_admin' ? 'HR Administrator' :
-                 profile?.role === 'hod' ? 'Head of Department' :
-                 profile?.role === 'fleet_manager' ? 'Fleet Manager' :
-                 profile?.role === 'driver' ? 'Driver' :
-                 profile?.role === 'finance' ? 'Finance Officer' :
-                 profile?.role === 'ceo' ? 'Chief Executive Officer' :
-                 'Employee'}
-              </div>
-            </div>
-          </div>
-          <button
-            onClick={handleSignOut}
-            style={{
-              width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center',
-              gap: '0.5rem', padding: '0.6rem 1rem', borderRadius: '8px', cursor: 'pointer',
-              background: 'rgba(239,68,68,0.15)', border: '1px solid rgba(239,68,68,0.35)',
-              color: 'rgba(255,255,255,0.85)', fontSize: '0.875rem', fontWeight: 500,
-              transition: 'all 0.2s'
-            }}
-            onMouseEnter={e => {
-              (e.currentTarget as HTMLButtonElement).style.background = 'rgba(239,68,68,0.35)';
-              (e.currentTarget as HTMLButtonElement).style.color = 'white';
-            }}
-            onMouseLeave={e => {
-              (e.currentTarget as HTMLButtonElement).style.background = 'rgba(239,68,68,0.15)';
-              (e.currentTarget as HTMLButtonElement).style.color = 'rgba(255,255,255,0.85)';
-            }}
-          >
-            <span style={{ fontSize: '1rem' }}>🚪</span>
-            Sign Out
-          </button>
-        </div>
-      </div>
+      <AdminSidebar />
 
       {/* Main Content */}
       <div className="content">
