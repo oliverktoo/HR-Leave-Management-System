@@ -6,7 +6,11 @@ import { errorMessage } from '../../utils/errorMessage';
 import { useCallback, useEffect, useState } from 'react';
 import { AdminSidebar } from '../admin/AdminSidebar';
 import NotificationBell from '../notifications/NotificationBell';
-import { getAttendanceForReview, reviewAttendance, type ReviewRecord } from '../../services/attendanceService';
+import { getAttendanceForReview, reviewAttendance, setRemoteWorkPermission, type ReviewRecord } from '../../services/attendanceService';
+import { supabase } from '../../lib/supabaseClient';
+import { useAuth } from '../../hooks/useAuth';
+
+interface StaffRow { id: string; first_name: string; last_name: string; employee_id: string | null; remote_work_allowed: boolean; remote_work_note: string | null }
 
 const time = (iso: string | null) => iso
   ? new Date(iso).toLocaleTimeString('en-GB', { timeZone: 'Africa/Nairobi', hour: '2-digit', minute: '2-digit' }) : '—';
@@ -14,6 +18,9 @@ const day = (d: string) => new Date(d + 'T12:00:00').toLocaleDateString('en-KE',
 const hours = (a: string, b: string | null) => b ? Math.round(((new Date(b).getTime() - new Date(a).getTime()) / 3600000) * 100) / 100 : null;
 
 export function AttendanceReview() {
+  const { profile } = useAuth();
+  const [tab, setTab] = useState<'review' | 'remote'>('review');
+  const [staff, setStaff] = useState<StaffRow[]>([]);
   const [rows, setRows] = useState<ReviewRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
@@ -28,6 +35,35 @@ export function AttendanceReview() {
     finally { setLoading(false); }
   }, []);
   useEffect(() => { load(); }, [load]);
+
+  // Remote-work permissions: HODs see their department, HR everyone
+  const isHodOnly = profile?.role === 'hod';
+  const loadStaff = useCallback(async () => {
+    let q = supabase.from('users_profile')
+      .select('id, first_name, last_name, employee_id, remote_work_allowed, remote_work_note')
+      .eq('is_active', true).order('first_name');
+    if (isHodOnly && profile?.department_id) q = q.eq('department_id', profile.department_id);
+    const { data, error: e } = await q;
+    if (e) { setError(errorMessage(e)); return; }
+    setStaff(((data as StaffRow[]) || []).filter(s => s.id !== profile?.id));
+  }, [isHodOnly, profile?.department_id, profile?.id]);
+  useEffect(() => { if (tab === 'remote') loadStaff(); }, [tab, loadStaff]);
+
+  async function toggleRemote(s: StaffRow) {
+    let note: string | undefined;
+    if (!s.remote_work_allowed) {
+      const n = window.prompt(`Allow ${s.first_name} ${s.last_name} to sign in as Remote? Optional note (e.g. "Tuesdays and Thursdays"):`, '');
+      if (n === null) return;
+      note = n;
+    } else if (!window.confirm(`Remove ${s.first_name} ${s.last_name}'s remote-work permission?`)) {
+      return;
+    }
+    setBusy(s.id);
+    setError('');
+    try { await setRemoteWorkPermission(s.id, !s.remote_work_allowed, note); await loadStaff(); }
+    catch (e: unknown) { setError(errorMessage(e)); }
+    finally { setBusy(null); }
+  }
 
   async function decide(r: ReviewRecord, approve: boolean) {
     let note: string | undefined;
@@ -54,8 +90,8 @@ export function AttendanceReview() {
           <div>
             <h1 style={{ margin: '0 0 0.35rem' }}>Attendance Review</h1>
             <p style={{ color: '#64748b', margin: 0, maxWidth: 680 }}>
-              Days where staff forgot to sign out and gave their finish time, and sign-ins made with no signal.
-              Their hours count towards payroll only after you approve. You can correct the finish time before approving.
+              Field work to confirm, days where staff forgot to sign out and gave their finish time, and sign-ins made
+              with no signal. Their hours count towards payroll only after you approve. You can correct the finish time first.
             </p>
           </div>
           <NotificationBell />
@@ -63,6 +99,47 @@ export function AttendanceReview() {
 
         {error && <div className="error-message" style={{ marginBottom: '1rem' }}>{error}</div>}
 
+        <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '1rem' }}>
+          <button className={`btn ${tab === 'review' ? 'btn-primary' : 'btn-outline'}`} onClick={() => setTab('review')}>
+            To review ({rows.length})
+          </button>
+          <button className={`btn ${tab === 'remote' ? 'btn-primary' : 'btn-outline'}`} onClick={() => setTab('remote')}>
+            Remote work
+          </button>
+        </div>
+
+        {tab === 'remote' && (
+          <div className="card">
+            <div className="card-header">
+              <h2 className="card-title">Remote-work permission{isHodOnly ? ' — your department' : ''}</h2>
+              <p style={{ fontSize: '0.8rem', color: '#64748b', margin: '0.25rem 0 0' }}>
+                Staff with permission can choose “Remote” when signing in. Others can only sign in at the office or for field work.
+              </p>
+            </div>
+            <div className="table-container">
+              <table className="data-table">
+                <thead><tr><th>Employee</th><th>Remote work</th><th>Note</th><th></th></tr></thead>
+                <tbody>
+                  {staff.length === 0 && <tr><td colSpan={4} style={{ textAlign: 'center', color: '#94a3b8' }}>No staff to show.</td></tr>}
+                  {staff.map(s => (
+                    <tr key={s.id}>
+                      <td><strong>{s.first_name} {s.last_name}</strong><div style={{ fontSize: '0.75rem', color: '#94a3b8' }}>{s.employee_id}</div></td>
+                      <td>{s.remote_work_allowed ? <span style={{ color: '#059669', fontWeight: 600 }}>✓ Allowed</span> : <span style={{ color: '#94a3b8' }}>Not allowed</span>}</td>
+                      <td style={{ fontSize: '0.85rem' }}>{s.remote_work_note ?? ''}</td>
+                      <td>
+                        <button className="btn btn-sm btn-outline" disabled={busy === s.id} onClick={() => toggleRemote(s)}>
+                          {s.remote_work_allowed ? 'Remove' : 'Allow'}
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+
+        {tab === 'review' && (
         <div className="card">
           <div className="card-header"><h2 className="card-title">Waiting for a decision ({rows.length})</h2></div>
           <div className="table-container">
@@ -111,6 +188,7 @@ export function AttendanceReview() {
             </table>
           </div>
         </div>
+        )}
       </div>
     </div>
   );

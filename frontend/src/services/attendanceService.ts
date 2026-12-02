@@ -50,8 +50,12 @@ export interface AttendanceSummary {
   report_date: string;
 }
 
+export type SignInMode = 'office' | 'field' | 'remote';
+
 export interface CheckInData {
   location?: string;
+  mode?: SignInMode;      // migration 088 — default office
+  place?: string;         // field: where and what
   notes?: string;
   selfie_url?: string;
   face_match_score?: number | null;
@@ -118,6 +122,8 @@ export const checkIn = async (checkInData?: CheckInData) => {
   try {
     const { location, error: locError } = await getDeviceLocation();
     const { data, error } = await supabase.rpc('attendance_sign_in', {
+      p_mode:               checkInData?.mode ?? 'office',
+      p_place:              checkInData?.place ?? null,
       p_lat:                location?.lat ?? null,
       p_lng:                location?.lng ?? null,
       p_accuracy:           location?.accuracy ?? null,
@@ -154,7 +160,9 @@ export const mobileCheckIn = async (checkInData?: CheckInData) => {
     const offlineId = await offlineStorage.saveAttendance({
       user_id: user.id, employee_id: '', employee_name: '',
       check_in_time: capturedAt, date: today, status: 'present',
-      location: locationService.formatCoordinates(location.lat, location.lng),
+      // mode/place ride along in the location text (the phone's offline table has fixed columns)
+      location: JSON.stringify({ mode: checkInData?.mode ?? 'office', place: checkInData?.place ?? null,
+                                 at: locationService.formatCoordinates(location.lat, location.lng) }),
       coords_lat: location.lat, coords_lng: location.lng,
       notes: checkInData?.notes, created_at: capturedAt,
     });
@@ -424,6 +432,37 @@ export const getUnclosedPastDays = async (): Promise<AttendanceRecord[]> => {
     .eq('user_id', user.id).lt('date', today).gte('date', from).is('check_out_time', null).order('date');
   if (error) throw error;
   return (data as AttendanceRecord[]) || [];
+};
+
+export interface AttendanceSession {
+  id: string;
+  mode: SignInMode;
+  place: string | null;
+  started_at: string;
+  ended_at: string | null;
+  needs_review: boolean;
+  review_decision: 'approved' | 'rejected' | null;
+  end_away: boolean | null;
+}
+
+/** My sessions today (migration 088): office / field / remote, in order. */
+export const getTodaySessions = async (): Promise<AttendanceSession[]> => {
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return [];
+  const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Nairobi' });
+  const { data, error } = await supabase.from('attendance_sessions')
+    .select('id, mode, place, started_at, ended_at, needs_review, review_decision, end_away')
+    .eq('user_id', user.id).eq('date', today).order('started_at');
+  if (error) return [];   // before migration 088 the table does not exist
+  return (data as AttendanceSession[]) || [];
+};
+
+/** Standing remote-work permission (HR, or the HOD of the person's department). */
+export const setRemoteWorkPermission = async (userId: string, allowed: boolean, note?: string) => {
+  const { error } = await supabase.rpc('set_remote_work_permission', {
+    p_user_id: userId, p_allowed: allowed, p_note: note ?? null,
+  });
+  if (error) throw error;
 };
 
 /** Say when you finished on a day you forgot to sign out (reviewed by your HOD or HR). */

@@ -160,7 +160,13 @@ class SyncService {
   private async syncSingleRecord(record: OfflineAttendanceRecord): Promise<void> {
     // Through the server (migration 087): it keeps the phone's time but marks
     // the sign-in for HOD/HR review. Staff cannot insert attendance directly.
+    // Mode/place ride along in the location text (the phone's offline table has fixed columns)
+    let mode = 'office';
+    let place: string | null = null;
+    try { const meta = JSON.parse(record.location); mode = meta.mode ?? 'office'; place = meta.place ?? null; } catch { /* older queue entry */ }
     const { error } = await supabase.rpc('attendance_sign_in', {
+      p_mode: mode,
+      p_place: place,
       p_lat: record.coords_lat,
       p_lng: record.coords_lng,
       p_accuracy: null,

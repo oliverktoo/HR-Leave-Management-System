@@ -12,7 +12,10 @@ import {
   isLateDepatureWindow,
   getUnclosedPastDays,
   declareFinishTime,
-  type AttendanceRecord
+  getTodaySessions,
+  type AttendanceRecord,
+  type AttendanceSession,
+  type SignInMode,
 } from '../../services/attendanceService';
 import { Capacitor } from '@capacitor/core';
 import NotificationBell from '../notifications/NotificationBell';
@@ -47,6 +50,13 @@ export const StaffAttendance = () => {
   const [finishReason, setFinishReason] = useState('');
   const [finishError, setFinishError] = useState('');
   const [declaring, setDeclaring] = useState(false);
+  // Sign-in modes and sessions (migration 088)
+  const [showModePicker, setShowModePicker] = useState(false);
+  const [signInMode, setSignInMode] = useState<SignInMode>('office');
+  const [fieldPlace, setFieldPlace] = useState('');
+  const [modeError, setModeError] = useState('');
+  const [sessions, setSessions] = useState<AttendanceSession[]>([]);
+  const [remoteAllowed, setRemoteAllowed] = useState(false);
   const [locationStatus, setLocationStatus] = useState<{
     geofenceEnabled: boolean;
     isAtOffice: boolean | null;
@@ -104,6 +114,13 @@ export const StaffAttendance = () => {
 
       // Earlier days never signed out
       try { setUnclosed(await getUnclosedPastDays()); } catch { setUnclosed([]); }
+
+      // Today's sessions and whether I may work remotely
+      setSessions(await getTodaySessions());
+      if (user) {
+        const { data: me } = await supabase.from('users_profile').select('remote_work_allowed').eq('id', user.id).maybeSingle();
+        setRemoteAllowed(Boolean((me as { remote_work_allowed?: boolean } | null)?.remote_work_allowed));
+      }
     } catch (err) {
       console.error('Error loading attendance data:', err);
       setError('Failed to load attendance data');
@@ -112,10 +129,24 @@ export const StaffAttendance = () => {
     }
   };
 
-  // Step 0: Open selfie modal before check-in
+  // Step 0: choose where you're working, then the selfie
   const handleCheckIn = () => {
     setError('');
     setSuccess('');
+    setModeError('');
+    setShowModePicker(true);
+  };
+
+  const handleModeContinue = () => {
+    if (signInMode === 'field' && fieldPlace.trim().length < 3) {
+      setModeError('Say where you are and what for, e.g. "Nyayo, U-17 match".');
+      return;
+    }
+    if (signInMode === 'remote' && !remoteAllowed) {
+      setModeError('Remote work needs a standing permission from your HOD.');
+      return;
+    }
+    setShowModePicker(false);
     setShowSelfie(true);
   };
 
@@ -150,6 +181,8 @@ export const StaffAttendance = () => {
       const checkInFunction = Capacitor.isNativePlatform() ? mobileCheckIn : checkIn;
       const checkInResult = await checkInFunction({
         notes,
+        mode: signInMode,
+        place: signInMode === 'field' ? fieldPlace.trim() : undefined,
         selfie_url: photoUrl,
         face_match_score: result.score,
         face_verified_auto: result.autoVerified,
@@ -192,7 +225,7 @@ export const StaffAttendance = () => {
     setSuccess('');
 
     try {
-      const result = await mobileCheckIn({ notes });
+      const result = await mobileCheckIn({ notes, mode: signInMode, place: signInMode === 'field' ? fieldPlace.trim() : undefined });
 
       if (result.error) {
         setError((result.error as any).message || 'Failed to check in');
@@ -648,6 +681,24 @@ export const StaffAttendance = () => {
                       </div>
                     )}
 
+                    {sessions.length > 0 && (
+                      <div style={{ padding: '0.75rem 1rem', backgroundColor: 'var(--gray-50)', borderRadius: '0.5rem' }}>
+                        <span style={{ fontWeight: 500, color: 'var(--gray-700)', display: 'block', marginBottom: '0.4rem' }}>Today's sessions</span>
+                        {sessions.map(s => (
+                          <div key={s.id} style={{ display: 'flex', justifyContent: 'space-between', gap: '0.75rem', fontSize: '0.875rem', padding: '0.2rem 0' }}>
+                            <span>
+                              {s.mode === 'office' ? '🏢 Office' : s.mode === 'field' ? `📍 Field — ${s.place ?? ''}` : '🏠 Remote'}
+                              {s.needs_review && <span style={{ color: '#b45309', marginLeft: 6 }}>(awaiting HOD)</span>}
+                              {s.review_decision === 'rejected' && <span style={{ color: '#dc2626', marginLeft: 6 }}>(not confirmed)</span>}
+                            </span>
+                            <span style={{ fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap', color: 'var(--gray-600)' }}>
+                              {formatTime(s.started_at).slice(0, 5)} – {s.ended_at ? formatTime(s.ended_at).slice(0, 5) : 'now'}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
                     {todayAttendance.notes && (
                       <div style={{ padding: '1rem', backgroundColor: 'var(--gray-50)', borderRadius: '0.5rem' }}>
                         <span style={{ fontWeight: '500', color: 'var(--gray-700)', display: 'block', marginBottom: '0.5rem' }}>Notes:</span>
@@ -695,8 +746,13 @@ export const StaffAttendance = () => {
                   {todayAttendance.check_out_time && (
                     <div style={{ textAlign: 'center', padding: '2rem 0', marginTop: '1rem' }}>
                       <span style={{ fontSize: '3rem' }}>✅</span>
-                      <h3 style={{ margin: '1rem 0 0.5rem', color: 'var(--success-700)' }}>All done for today!</h3>
-                      <p style={{ color: 'var(--gray-600)' }}>You've successfully checked out. Have a great day!</p>
+                      <h3 style={{ margin: '1rem 0 0.5rem', color: 'var(--success-700)' }}>Signed out</h3>
+                      <p style={{ color: 'var(--gray-600)' }}>
+                        Going out to the field, or back to the office? Start another session — the day's hours add up.
+                      </p>
+                      <button onClick={handleCheckIn} disabled={actionLoading} className="btn btn-outline" style={{ marginTop: '0.5rem' }}>
+                        ＋ Start another session
+                      </button>
                     </div>
                   )}
                 </>
@@ -794,6 +850,57 @@ export const StaffAttendance = () => {
         )}
       </div>
     </div>
+
+    {/* Where are you working? (before the selfie) */}
+    {showModePicker && (
+      <div style={{
+        position: 'fixed', inset: 0, backgroundColor: 'rgba(0,0,0,0.5)',
+        display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: '1rem'
+      }}>
+        <div style={{
+          backgroundColor: 'var(--white)', borderRadius: '1rem', padding: '1.5rem',
+          width: '100%', maxWidth: '440px', boxShadow: '0 20px 60px rgba(0,0,0,0.3)'
+        }}>
+          <h3 style={{ margin: '0 0 1rem', fontSize: '1.15rem', fontWeight: 700, color: 'var(--gray-900)' }}>Where are you working?</h3>
+          <div style={{ display: 'grid', gap: '0.5rem' }}>
+            {([
+              ['office', '🏢 Office', 'At Kandanda House'],
+              ['field', '📍 Field / event', 'Stadium, county visit, match, meeting — your HOD confirms it'],
+              ['remote', '🏠 Remote', remoteAllowed ? 'Working away from the office (permitted by your HOD)' : 'Needs a standing permission from your HOD'],
+            ] as const).map(([value, title, hint]) => {
+              const disabled = value === 'remote' && !remoteAllowed;
+              return (
+                <label key={value} style={{
+                  display: 'flex', gap: '0.6rem', alignItems: 'flex-start', padding: '0.7rem 0.85rem', borderRadius: 10,
+                  border: `1px solid ${signInMode === value ? '#93c5fd' : 'var(--gray-200)'}`,
+                  background: signInMode === value ? '#eff6ff' : 'var(--white)',
+                  opacity: disabled ? 0.5 : 1, cursor: disabled ? 'not-allowed' : 'pointer',
+                }}>
+                  <input type="radio" name="signin-mode" checked={signInMode === value} disabled={disabled}
+                    onChange={() => { setSignInMode(value); setModeError(''); }} style={{ marginTop: 3 }} />
+                  <span>
+                    <strong style={{ display: 'block' }}>{title}</strong>
+                    <span style={{ fontSize: '0.8rem', color: 'var(--gray-600)' }}>{hint}</span>
+                  </span>
+                </label>
+              );
+            })}
+          </div>
+          {signInMode === 'field' && (
+            <div style={{ marginTop: '0.9rem' }}>
+              <label className="form-label">Where, and what for?</label>
+              <input className="form-control" value={fieldPlace} onChange={e => setFieldPlace(e.target.value)}
+                placeholder='e.g. "Nyayo, U-17 match"' maxLength={120} />
+            </div>
+          )}
+          {modeError && <div className="error-message" style={{ marginTop: '0.75rem' }}>{modeError}</div>}
+          <div style={{ display: 'flex', gap: '0.75rem', marginTop: '1.1rem' }}>
+            <button className="btn btn-secondary" style={{ flex: 1 }} onClick={() => setShowModePicker(false)}>Cancel</button>
+            <button className="btn btn-primary" style={{ flex: 1 }} onClick={handleModeContinue}>Continue — take selfie</button>
+          </div>
+        </div>
+      </div>
+    )}
 
     {/* Missed sign-out: when did you finish? */}
     {unclosed.length > 0 && !showSelfie && !showCheckoutConfirm && (
