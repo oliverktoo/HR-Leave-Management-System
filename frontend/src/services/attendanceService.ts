@@ -767,6 +767,17 @@ export const createAttendanceRecord = async (
   }
 };
 
+/** HR correction of a day's sign-in/sign-out (migration 096): changes the
+ *  sessions too, so the worked hours follow. A reason is required. */
+export const correctAttendanceDay = async (
+  recordId: string, checkIn: string, checkOut: string | null, status: string | null, reason: string,
+) => {
+  const { data, error } = await supabase.rpc('attendance_correct_day', {
+    p_record_id: recordId, p_check_in: checkIn, p_check_out: checkOut, p_status: status, p_reason: reason,
+  });
+  return { data: data as AttendanceRecord | null, error };
+};
+
 // Admin: Update attendance record
 export const updateAttendanceRecord = async (
   recordId: string,

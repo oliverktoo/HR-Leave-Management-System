@@ -9,7 +9,7 @@ import {
   getAttendanceSettings,
   updateAttendanceSettings,
   exportAttendanceToCSV,
-  updateAttendanceRecord,
+  correctAttendanceDay,
   deleteAttendanceRecord,
   getEmployeeAttendanceReport,
   getSessionsForRecords,
@@ -21,6 +21,7 @@ import {
 } from '../../services/attendanceService';
 import { formatEmployeeId } from '../../utils/formatters';
 import { MapLink, SessionLocations } from './MapLink';
+import { errorMessage } from '../../utils/errorMessage';
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 
@@ -273,12 +274,18 @@ export const AdminAttendance = () => {
   };
 
   const handleSaveRecord = async (recordId: string) => {
-    const { error: updateError } = await updateAttendanceRecord(recordId, editForm);
-    
+    if (!editForm.check_in_time) { setError('Give the sign-in time.'); return; }
+    const reason = window.prompt('Reason for the correction (shown to the employee and kept on the record):', '');
+    if (reason === null) return;
+    setError('');
+    // Through the server, so the sessions and the worked hours change too (migration 096)
+    const { data: corrected, error: updateError } = await correctAttendanceDay(
+      recordId, editForm.check_in_time, editForm.check_out_time ?? null, editForm.status ?? null, reason);
+
     if (updateError) {
-      setError('Failed to update record');
+      setError(errorMessage(updateError));
     } else {
-      setSuccess('Record updated successfully!');
+      setSuccess(`Corrected${corrected?.work_hours != null ? ` — ${Number(corrected.work_hours).toFixed(2)} hours` : ''}.`);
       setEditingRecord(null);
       await loadAttendanceRecords();
       setTimeout(() => setSuccess(''), 3000);
