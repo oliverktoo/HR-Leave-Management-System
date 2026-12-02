@@ -1249,6 +1249,13 @@ export async function getRunExclusions(runId: string): Promise<RunExclusion[]> {
   });
 }
 
+/** HR: send a run that is not yet approved back to draft, keeping everything on it (migration 099). */
+export async function returnRunToDraft(runId: string, reason: string): Promise<PayrollRun> {
+  const { data, error } = await supabase.rpc('payroll_return_to_draft', { p_run_id: runId, p_reason: reason });
+  if (error) throw error;
+  return data as PayrollRun;
+}
+
 // ─── Approval workflow ────────────────────────────────────────────────────────
 
 export type ApprovalAction = 'submit' | 'approve_hr' | 'reject_hr' | 'approve_finance' | 'reject_finance' | 'approve_ceo' | 'reject_ceo' | 'mark_paid';

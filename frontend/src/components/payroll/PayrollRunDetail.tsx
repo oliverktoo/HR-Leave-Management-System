@@ -9,6 +9,7 @@ import {
   getRemittances,
   markRemittanceDone,
   createRevision,
+  returnRunToDraft,
   saveVariablePayForLine,
   generateBankFile,
   setPayslipsReleased,
@@ -512,6 +513,23 @@ export function PayrollRunDetail() {
             {isApprovedOrPaid && (
               <button className="btn btn-outline" onClick={handleDownloadBankFile}>
                 ⬇ Bank File
+              </button>
+            )}
+
+            {/* Back to draft, keeping everything (not yet approved) */}
+            {isHrAdmin && ['pending_hr', 'pending_finance', 'pending_ceo', 'rejected'].includes(run.status) && (
+              <button className="btn btn-outline" disabled={actionLoading}
+                title="Return this run to draft to correct and recompute it. Everything entered on it is kept; approvals start again."
+                onClick={async () => {
+                  const reason = window.prompt('Why is this run going back to draft? (Finance and the CEO will be told)', '');
+                  if (reason === null) return;
+                  setActionLoading(true);
+                  setError('');
+                  try { await returnRunToDraft(run.id, reason); await load(); }
+                  catch (e: unknown) { setError(errorMessage(e)); }
+                  finally { setActionLoading(false); }
+                }}>
+                ↩ Back to draft
               </button>
             )}
 
