@@ -6,7 +6,8 @@ import { errorMessage } from '../../utils/errorMessage';
 import { useCallback, useEffect, useState } from 'react';
 import { AdminSidebar } from '../admin/AdminSidebar';
 import NotificationBell from '../notifications/NotificationBell';
-import { getAttendanceForReview, getReviewRouting, reviewAttendance, setRemoteWorkPermission, type ReviewRecord, type ReviewRoute } from '../../services/attendanceService';
+import { getAttendanceForReview, getReviewRouting, getSessionsForRecords, reviewAttendance, setRemoteWorkPermission, type ReviewRecord, type ReviewRoute, type SessionLocation } from '../../services/attendanceService';
+import { SessionLocations } from './MapLink';
 import { supabase } from '../../lib/supabaseClient';
 import { useAuth } from '../../hooks/useAuth';
 
@@ -27,6 +28,7 @@ export function AttendanceReview() {
   const [error, setError] = useState('');
   const [edit, setEdit] = useState<Record<string, string>>({});   // record id → corrected finish "HH:MM"
   const [routes, setRoutes] = useState<Record<string, ReviewRoute>>({});
+  const [sessionsByRecord, setSessionsByRecord] = useState<Record<string, SessionLocation[]>>({});
   const isHr = ['hr_admin', 'super_admin'].includes(profile?.role ?? '') || profile?.secondary_role === 'hr_admin';
   const [show, setShow] = useState<'all' | 'hr'>('all');
 
@@ -40,6 +42,7 @@ export function AttendanceReview() {
       ]);
       setRows(records);
       setRoutes(routing);
+      setSessionsByRecord(await getSessionsForRecords(records.map(r => r.id)));
     }
     catch (e: unknown) { setError(errorMessage(e)); }
     finally { setLoading(false); }
@@ -214,9 +217,10 @@ export function AttendanceReview() {
                         {!r.check_out_time && !corrected && <div style={{ fontSize: '0.72rem', color: '#94a3b8' }}>Not signed out yet</div>}
                       </td>
                       <td style={{ fontVariantNumeric: 'tabular-nums' }}>{hours(r.check_in_time, finishIso) ?? '—'}</td>
-                      <td style={{ fontSize: '0.85rem', maxWidth: 280 }}>
+                      <td style={{ fontSize: '0.85rem', maxWidth: 340 }}>
                         <div>{r.declared_reason ?? '—'}</div>
                         <div style={{ fontSize: '0.72rem', color: '#94a3b8' }}>{r.review_reason}</div>
+                        <SessionLocations sessions={sessionsByRecord[r.id]} />
                       </td>
                       <td>
                         <div style={{ display: 'flex', gap: '0.35rem' }}>

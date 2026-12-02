@@ -12,12 +12,15 @@ import {
   updateAttendanceRecord,
   deleteAttendanceRecord,
   getEmployeeAttendanceReport,
+  getSessionsForRecords,
+  type SessionLocation,
   type AttendanceRecord,
   type AttendanceSummary,
   type AttendanceSettings,
   type OOOAttendanceRow,
 } from '../../services/attendanceService';
 import { formatEmployeeId } from '../../utils/formatters';
+import { MapLink, SessionLocations } from './MapLink';
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 
@@ -25,6 +28,7 @@ export const AdminAttendance = () => {
   const { profile } = useAuth();
   const [activeTab, setActiveTab] = useState<'records' | 'summary' | 'settings'>('records');
   const [attendanceRecords, setAttendanceRecords] = useState<AttendanceRecord[]>([]);
+  const [sessionsByRecord, setSessionsByRecord] = useState<Record<string, SessionLocation[]>>({});
   const [attendanceSummary, setAttendanceSummary] = useState<AttendanceSummary[]>([]);
   const [settings, setSettings] = useState<AttendanceSettings | null>(null);
   const [loading, setLoading] = useState(true);
@@ -111,6 +115,8 @@ export const AdminAttendance = () => {
       setError('Failed to load attendance records');
     } else {
       setAttendanceRecords(data || []);
+      // Where each session was signed in/out (map links)
+      getSessionsForRecords((data || []).map(r => r.id)).then(setSessionsByRecord).catch(() => setSessionsByRecord({}));
     }
 
     // When filtering by a single employee, also load OOO rows
@@ -631,7 +637,17 @@ export const AdminAttendance = () => {
                           <tr key={record.id} style={{ borderBottom: '1px solid var(--gray-200)' }}>
                             <td style={{ padding: '0.75rem 1rem', fontSize: '0.875rem' }}>{formatDate(record.date)}</td>
                             <td style={{ padding: '0.75rem 1rem', fontSize: '0.875rem' }}>{formatEmployeeId(record.employee_id)}</td>
-                            <td style={{ padding: '0.75rem 1rem', fontSize: '0.875rem' }}>{employeeName}</td>
+                            <td style={{ padding: '0.75rem 1rem', fontSize: '0.875rem' }}>
+                              {employeeName}
+                              {sessionsByRecord[record.id]?.length
+                                ? <SessionLocations sessions={sessionsByRecord[record.id]} />
+                                : (() => {   // days from before sessions: the day's own sign-in position
+                                    const r = record as AttendanceRecord & { check_in_lat?: number | null; check_in_lng?: number | null; check_in_accuracy?: number | null };
+                                    return r.check_in_lat != null
+                                      ? <div style={{ fontSize: '0.75rem' }}><MapLink lat={r.check_in_lat} lng={r.check_in_lng} accuracy={r.check_in_accuracy} label="📍 in" /></div>
+                                      : null;
+                                  })()}
+                            </td>
                             <td style={{ padding: '0.75rem 1rem', fontSize: '0.875rem' }}>{userProfile?.department_name || '-'}</td>
                             <td style={{ padding: '0.75rem 1rem', fontSize: '0.875rem' }}>
                             {editingRecord === record.id ? (

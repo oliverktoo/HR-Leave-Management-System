@@ -6,6 +6,8 @@ import { Link } from 'react-router-dom';
 import { AdminSidebar } from '../admin/AdminSidebar';
 import { supabase } from '../../lib/supabaseClient';
 import { errorMessage } from '../../utils/errorMessage';
+import { getSessionsForDate, type SessionLocation } from '../../services/attendanceService';
+import { MapLink, SessionLocations } from './MapLink';
 
 interface Row {
   user_id: string; employee_name: string; employee_no: string | null; department_id: string | null; department: string | null;
@@ -42,13 +44,19 @@ export function WhosWhere() {
   const [dept, setDept] = useState('all');
   const [search, setSearch] = useState('');
   const [updated, setUpdated] = useState<Date | null>(null);
+  const [sessions, setSessions] = useState<Record<string, SessionLocation[]>>({});
+  const [openMaps, setOpenMaps] = useState<string | null>(null);   // person whose sessions are expanded
   const isToday = date === today;
 
   const load = useCallback(async () => {
     try {
-      const { data, error: e } = await supabase.rpc('whos_where', { p_date: date });
+      const [{ data, error: e }, sess] = await Promise.all([
+        supabase.rpc('whos_where', { p_date: date }),
+        getSessionsForDate(date),
+      ]);
       if (e) throw e;
       setRows((data as Row[]) || []);
+      setSessions(sess);
       setUpdated(new Date());
       setError('');
     } catch (e: unknown) { setError(errorMessage(e)); }
@@ -144,7 +152,30 @@ export function WhosWhere() {
                   </span>
                   <div style={{ flex: '1 1 200px', minWidth: 0 }}>
                     <div style={{ fontWeight: 600 }}>{r.employee_name} <span style={{ color: 'var(--gray-400)', fontWeight: 400, fontSize: '0.75rem' }}>{r.employee_no}</span></div>
-                    {r.detail && <div style={{ fontSize: '0.83rem', color: 'var(--gray-600)' }}>{r.detail}</div>}
+                    {r.detail && (
+                      <div style={{ fontSize: '0.83rem', color: 'var(--gray-600)', display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'baseline' }}>
+                        <span>{r.detail}</span>
+                        {(() => {
+                          const mine = sessions[r.user_id];
+                          const last = mine?.[mine.length - 1];
+                          if (!last) return null;
+                          const open = !last.ended_at;
+                          return (
+                            <>
+                              <MapLink lat={open ? last.start_lat : (last.end_lat ?? last.start_lat)}
+                                lng={open ? last.start_lng : (last.end_lng ?? last.start_lng)}
+                                accuracy={open ? last.start_accuracy : (last.end_accuracy ?? last.start_accuracy)}
+                                title={open ? 'Where they signed in' : 'Where they signed out'} />
+                              <button type="button" onClick={() => setOpenMaps(openMaps === r.user_id ? null : r.user_id)}
+                                style={{ background: 'none', border: 'none', padding: 0, color: 'var(--gray-500)', fontSize: '0.72rem', cursor: 'pointer', textDecoration: 'underline' }}>
+                                {openMaps === r.user_id ? 'hide sessions' : `${mine.length} session${mine.length === 1 ? '' : 's'}`}
+                              </button>
+                            </>
+                          );
+                        })()}
+                      </div>
+                    )}
+                    {openMaps === r.user_id && <SessionLocations sessions={sessions[r.user_id]} />}
                     {r.plan_note && <div style={{ fontSize: '0.75rem', color: '#b45309' }}>{r.plan_note}</div>}
                   </div>
                   <div style={{ fontSize: '0.8rem', color: 'var(--gray-500)', textAlign: 'right', minWidth: 120 }}>

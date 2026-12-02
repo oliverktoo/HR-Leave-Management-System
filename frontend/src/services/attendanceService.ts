@@ -457,6 +457,42 @@ export const getTodaySessions = async (): Promise<AttendanceSession[]> => {
   return (data as AttendanceSession[]) || [];
 };
 
+/** Where each session was signed in and out (for HOD/HR checks). */
+export interface SessionLocation {
+  id: string; record_id: string; user_id: string; date: string;
+  mode: SignInMode; place: string | null; started_at: string; ended_at: string | null;
+  start_lat: number | null; start_lng: number | null; start_accuracy: number | null;
+  end_lat: number | null; end_lng: number | null; end_accuracy: number | null;
+  distance_m: number | null; needs_review: boolean; review_decision: 'approved' | 'rejected' | null;
+}
+
+/** Sessions (with GPS) for a set of day records. RLS: HODs see their department, HR everyone. */
+export const getSessionsForRecords = async (recordIds: string[]): Promise<Record<string, SessionLocation[]>> => {
+  if (recordIds.length === 0) return {};
+  const out: Record<string, SessionLocation[]> = {};
+  for (let i = 0; i < recordIds.length; i += 150) {          // keep the URL short
+    const { data, error } = await supabase.from('attendance_sessions')
+      .select('id, record_id, user_id, date, mode, place, started_at, ended_at, start_lat, start_lng, start_accuracy, ' +
+              'end_lat, end_lng, end_accuracy, distance_m, needs_review, review_decision')
+      .in('record_id', recordIds.slice(i, i + 150)).order('started_at');
+    if (error) return out;   // before migration 088 the table does not exist
+    for (const s of (data as unknown as SessionLocation[]) || []) (out[s.record_id] ??= []).push(s);
+  }
+  return out;
+};
+
+/** All sessions on one day, by person (RLS: HODs see their department, HR everyone). */
+export const getSessionsForDate = async (date: string): Promise<Record<string, SessionLocation[]>> => {
+  const { data, error } = await supabase.from('attendance_sessions')
+    .select('id, record_id, user_id, date, mode, place, started_at, ended_at, start_lat, start_lng, start_accuracy, ' +
+            'end_lat, end_lng, end_accuracy, distance_m, needs_review, review_decision')
+    .eq('date', date).order('started_at');
+  if (error) return {};
+  const out: Record<string, SessionLocation[]> = {};
+  for (const s of (data as unknown as SessionLocation[]) || []) (out[s.user_id] ??= []).push(s);
+  return out;
+};
+
 /** Standing remote-work permission (HR, or the HOD of the person's department). */
 export const setRemoteWorkPermission = async (userId: string, allowed: boolean, note?: string) => {
   const { error } = await supabase.rpc('set_remote_work_permission', {
