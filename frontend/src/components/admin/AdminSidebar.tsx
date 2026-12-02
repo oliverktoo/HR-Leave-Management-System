@@ -141,6 +141,7 @@ export const AdminSidebar = ({ isOpen = false, onClose: _onClose, onNavigate }: 
             { path: '/org-chart', icon: '🏛️', label: 'Org Chart' },
             { path: '/admin/employee-reports', icon: '📊', label: 'Reports' },
             { path: '/admin/attendance/dashboard',  icon: '📡', label: 'Live Dashboard' },
+            { path: '/attendance/whos-where',  icon: '🗺️', label: "Who's Where" },
             { path: '/admin/attendance',            icon: '🕐', label: 'Attendance Records' },
             { path: '/admin/attendance/reports',    icon: '📥', label: 'Monthly Reports' },
             { path: '/attendance/missed-checkouts', icon: '⚠️', label: 'Missed Checkouts' },
@@ -257,6 +258,7 @@ export const AdminSidebar = ({ isOpen = false, onClose: _onClose, onNavigate }: 
           label: 'Attendance',
           items: [
             { path: '/admin/attendance/dashboard',  icon: '📊', label: 'Attendance Dashboard' },
+            { path: '/attendance/whos-where',  icon: '🗺️', label: "Who's Where" },
             { path: '/admin/attendance',            icon: '📋', label: 'Staff Attendance' },
             { path: '/admin/attendance/reports',    icon: '📥', label: 'Monthly Reports' },
             { path: '/attendance/missed-checkouts', icon: '⚠️', label: 'Missed Checkouts' },
@@ -422,6 +424,7 @@ export const AdminSidebar = ({ isOpen = false, onClose: _onClose, onNavigate }: 
         ]},
         { id: 'attendance', icon: '🕐', label: 'Attendance', items: [
           { path: '/admin/attendance/dashboard',   icon: '📡', label: 'Live Dashboard' },
+          { path: '/attendance/whos-where',   icon: '🗺️', label: "Who's Where" },
           { path: '/admin/attendance',             icon: '📊', label: 'Records' },
           { path: '/admin/attendance/reports',     icon: '📥', label: 'Monthly Reports' },
           { path: '/admin/rota',                   icon: '🗓️', label: 'Shift Roster' },
@@ -519,6 +522,7 @@ export const AdminSidebar = ({ isOpen = false, onClose: _onClose, onNavigate }: 
           label: 'Attendance',
           items: [
             { path: '/admin/attendance/dashboard', icon: '📡', label: 'Live Dashboard' },
+            { path: '/attendance/whos-where', icon: '🗺️', label: "Who's Where" },
             { path: '/admin/attendance', icon: '📊', label: 'Records' },
             { path: '/admin/attendance/reports',   icon: '📥', label: 'Monthly Reports' },
             { path: '/attendance/review', icon: '🕔', label: 'Attendance Review' },
