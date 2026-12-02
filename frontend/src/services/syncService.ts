@@ -158,25 +158,18 @@ class SyncService {
    * Sync a single attendance record to Supabase
    */
   private async syncSingleRecord(record: OfflineAttendanceRecord): Promise<void> {
-    // Create point type for PostgreSQL
-    const coords = `(${record.coords_lng},${record.coords_lat})`;
-
-    const { error } = await supabase
-      .from('attendance_records')
-      .insert({
-        user_id: record.user_id,
-        employee_id: record.employee_id,
-        employee_name: record.employee_name,
-        check_in_time: record.check_in_time,
-        date: record.date,
-        status: record.status,
-        location: record.location,
-        coords: coords,
-        notes: record.notes,
-        created_at: record.created_at,
-        is_offline_sync: true,
-        synced_at: new Date().toISOString()
-      });
+    // Through the server (migration 087): it keeps the phone's time but marks
+    // the sign-in for HOD/HR review. Staff cannot insert attendance directly.
+    const { error } = await supabase.rpc('attendance_sign_in', {
+      p_lat: record.coords_lat,
+      p_lng: record.coords_lng,
+      p_accuracy: null,
+      p_selfie_url: null,
+      p_face_match_score: null,
+      p_face_verified_auto: null,
+      p_notes: record.notes ?? null,
+      p_offline_captured_at: record.check_in_time,
+    });
 
     if (error) {
       throw error;

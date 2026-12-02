@@ -126,6 +126,7 @@ export const AdminSidebar = ({ isOpen = false, onClose: _onClose, onNavigate }: 
           label: 'Approvals',
           items: [
             { path: '/approvals', icon: '📋', label: 'Leave Approvals' },
+            { path: '/attendance/review', icon: '🕔', label: 'Attendance Review' },
             { path: '/fleet/trip-approvals', icon: '🚗', label: 'Trip Approvals' },
             { path: '/attendance/ooo/approvals', icon: '📤', label: 'OOO Approvals' },
             { path: '/attendance/ooo/assignments', icon: '📋', label: 'OOO Assignments' },
@@ -143,6 +144,7 @@ export const AdminSidebar = ({ isOpen = false, onClose: _onClose, onNavigate }: 
             { path: '/admin/attendance',            icon: '🕐', label: 'Attendance Records' },
             { path: '/admin/attendance/reports',    icon: '📥', label: 'Monthly Reports' },
             { path: '/attendance/missed-checkouts', icon: '⚠️', label: 'Missed Checkouts' },
+            { path: '/attendance/review',           icon: '🕔', label: 'Attendance Review' },
             { path: '/admin/rota',        icon: '🗓️', label: 'Shift Roster' },
             { path: '/admin/overtime',    icon: '⏱️', label: 'Overtime Requests' },
             { path: '/admin/recruitment', icon: '🔍', label: 'Recruitment' },
@@ -249,6 +251,7 @@ export const AdminSidebar = ({ isOpen = false, onClose: _onClose, onNavigate }: 
             { path: '/admin/attendance',            icon: '📋', label: 'Staff Attendance' },
             { path: '/admin/attendance/reports',    icon: '📥', label: 'Monthly Reports' },
             { path: '/attendance/missed-checkouts', icon: '⚠️', label: 'Missed Checkouts' },
+            { path: '/attendance/review',           icon: '🕔', label: 'Attendance Review' },
             { path: '/admin/overtime',              icon: '⏱️', label: 'Overtime Requests' },
           ]
         },

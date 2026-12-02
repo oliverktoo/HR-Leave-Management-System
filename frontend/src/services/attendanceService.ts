@@ -82,331 +82,91 @@ export const getTodayAttendance = async () => {
   }
 };
 
-// Get user's IP address (for tracking purposes)
-const getUserIP = async (): Promise<string | undefined> => {
+// ─── Device location (best effort) ──────────────────────────────────────────
+// The server decides whether this is close enough to an office; the device
+// only reports where it is.
+export interface DeviceLocation { lat: number; lng: number; accuracy: number | null }
+
+export const getDeviceLocation = async (): Promise<{ location: DeviceLocation | null; error?: string }> => {
   try {
-    const response = await fetch('https://api.ipify.org?format=json');
-    const data = await response.json();
-    return data.ip;
-  } catch (error) {
-    console.error('Error fetching IP:', error);
-    return undefined;
+    if (Capacitor.isNativePlatform()) {
+      const r = await locationService.getCurrentLocation();
+      if (!r.success || !r.coordinates) return { location: null, error: r.error || 'Could not get GPS location' };
+      return { location: { lat: r.coordinates.latitude, lng: r.coordinates.longitude, accuracy: r.coordinates.accuracy ?? null } };
+    }
+    if (!navigator.geolocation) return { location: null, error: 'This browser cannot share your location' };
+    return await new Promise(resolve => {
+      navigator.geolocation.getCurrentPosition(
+        pos => resolve({ location: { lat: pos.coords.latitude, lng: pos.coords.longitude, accuracy: pos.coords.accuracy ?? null } }),
+        err => resolve({
+          location: null,
+          error: err.code === 1
+            ? 'Location permission is blocked. Click the lock icon in the address bar, allow Location, then refresh and try again.'
+            : 'Location services are off on this device. Turn them on, refresh and try again.',
+        }),
+        { timeout: 15000, enableHighAccuracy: false, maximumAge: 60000 },
+      );
+    });
+  } catch (e) {
+    return { location: null, error: (e as Error).message };
   }
 };
 
-// Get user's location (if enabled)
-const getUserLocation = async (): Promise<string | undefined> => {
-  return new Promise((resolve) => {
-    if (!navigator.geolocation) {
-      resolve(undefined);
-      return;
-    }
-
-    navigator.geolocation.getCurrentPosition(
-      (position) => {
-        const { latitude, longitude } = position.coords;
-        resolve(`${latitude.toFixed(6)}, ${longitude.toFixed(6)}`);
-      },
-      () => resolve(undefined),  // silent — never blocks check-in
-      { timeout: 10000, enableHighAccuracy: false }
-    );
-  });
-};
-
-// Check in - Create today's attendance record
+// Sign in — the server sets the time and date, checks the office distance,
+// works out late/present and requires a selfie (migration 087).
 export const checkIn = async (checkInData?: CheckInData) => {
   try {
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) {
-      return { data: null, error: { message: 'Not authenticated' } };
-    }
-
-    // Get user profile for employee info
-    const { data: profile } = await supabase
-      .from('users_profile')
-      .select('employee_id, first_name, last_name')
-      .eq('id', user.id)
-      .single();
-
-    if (!profile) {
-      return { data: null, error: { message: 'User profile not found' } };
-    }
-
-    const fullName = `${profile.first_name} ${profile.last_name}`;
-
-    // ── PREVENT DOUBLE CHECK-IN ─────────────────────────────────────────────
-    // Block a new check-in if the employee already has an open record today.
-    const todayDate = new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Nairobi' });
-    const { data: openRecord } = await supabase
-      .from('attendance_records')
-      .select('id, check_out_time')
-      .eq('user_id', user.id)
-      .eq('date', todayDate)
-      .maybeSingle();
-
-    if (openRecord && !openRecord.check_out_time) {
-      return {
-        data: null,
-        error: { message: 'You are already checked in. Please check out first before checking in again.' }
-      };
-    }
-    // ── END DOUBLE CHECK-IN GUARD ────────────────────────────────────────────
-
-    // ── GEOFENCE ENFORCEMENT (web) ──────────────────────────────────────────
-    // Geofence IS enforced on web, but with a wider effective radius to account
-    // for WiFi/IP-based location inaccuracy on laptops (±200–2000 m typical).
-    //
-    // We use max(configured_radius, WEB_RADIUS_BUFFER) so that:
-    //   • Staff at the office (WiFi may place them 50–400 m off) → PASS
-    //   • Staff at home or another city (2–50 km away) → FAIL
-    //   • Staff at a nearby café (800 m away) → FAIL
-    //
-    // If location permission is denied, we show clear browser/OS instructions
-    // rather than silently allowing through — this keeps accountability intact.
-    const WEB_RADIUS_BUFFER = 500; // metres — minimum effective radius for web
-
-    const { data: geofenceRows } = await supabase.rpc('get_geofence_config');
-    const geofenceConfig = Array.isArray(geofenceRows) ? geofenceRows[0] : geofenceRows;
-
-    if (geofenceConfig?.enforce_geofence) {
-      if (!navigator.geolocation) {
-        return {
-          data: null,
-          error: { message: 'Your browser does not support location access. Please use Chrome, Edge, or Firefox, or use the mobile app.' }
-        };
-      }
-
-      const coordsResult = await new Promise<{ coords: GeolocationCoordinates | null; errorCode?: number }>((resolve) => {
-        navigator.geolocation.getCurrentPosition(
-          (pos) => resolve({ coords: pos.coords }),
-          (err) => resolve({ coords: null, errorCode: err.code }),
-          // enableHighAccuracy: false — use WiFi/network location (fast, works on laptops)
-          { timeout: 15000, enableHighAccuracy: false }
-        );
-      });
-
-      if (!coordsResult.coords) {
-        const reason = coordsResult.errorCode === 1
-          ? 'Location permission is blocked. To fix:\n1. Click the 🔒 lock icon in your browser address bar\n2. Set Location to "Allow"\n3. Refresh the page and try again\n\nIf still blocked: Windows Settings → Privacy & Security → Location → turn on "Allow apps to access your location"'
-          : 'Location services are off on this device. Please go to:\nWindows Settings → Privacy & Security → Location → turn on Location services\n\nThen refresh this page and try again.';
-        return { data: null, error: { message: reason } };
-      }
-
-      // Check against all active office locations.
-      // On web, effective radius = max(configured radius, WEB_RADIUS_BUFFER)
-      // to compensate for WiFi positioning inaccuracy.
-      const offices = await loadAllGeofenceConfigs();
-      let isAtAnyOffice = false;
-      let nearestName = 'office';
-      let nearestDist = Infinity;
-      let nearestRadius = WEB_RADIUS_BUFFER;
-
-      for (const office of offices) {
-        const effectiveRadius = Math.max(office.radius, WEB_RADIUS_BUFFER);
-        const dist = locationService.calculateDistance(
-          coordsResult.coords.latitude,
-          coordsResult.coords.longitude,
-          office.latitude,
-          office.longitude
-        );
-        if (dist <= effectiveRadius) {
-          isAtAnyOffice = true;
-          break;
-        }
-        if (dist < nearestDist) {
-          nearestDist = dist;
-          nearestName = office.name || 'office';
-          nearestRadius = effectiveRadius;
-        }
-      }
-
-      if (!isAtAnyOffice) {
-        return {
-          data: null,
-          error: { message: `You must be at the office to check in. Your location is ${Math.round(nearestDist)}m from ${nearestName} (must be within ${nearestRadius}m). If you are at the office, please ensure your browser has location permission and try again.` }
-        };
-      }
-    }
-    // ── END GEOFENCE ENFORCEMENT ────────────────────────────────────────────
-
-    // Get attendance settings to determine status
-    const settings = await getAttendanceSettings();
-    
-    // Get location and IP if enabled
-    const ip_address = await getUserIP();
-    const location = settings.data?.enable_location_tracking 
-      ? (checkInData?.location || await getUserLocation())
-      : undefined;
-
-    // Use server-side clock — date is computed from settings work_start_time
-    // but the actual check_in_time timestamp is set by the DB server (now()).
-    // Client never submits a timestamp to prevent device clock manipulation.
-    const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Nairobi' }); // date only — used for duplicate check
-
-    // Determine late/present status based on server-approximate time
-    // (small variance acceptable; the stored time is authoritative server time)
-    let status: AttendanceRecord['status'] = 'present';
-    if (settings.data) {
-      const nowApprox = new Date();
-      const workStartTime = new Date(`${today}T${settings.data.work_start_time}+03:00`);
-      const minutesLate = (nowApprox.getTime() - workStartTime.getTime()) / (1000 * 60);
-      if (minutesLate > settings.data.late_threshold_minutes) {
-        status = 'late';
-      }
-    }
-
-    const { data, error } = await supabase.rpc('server_clock_in', {
-      p_employee_id:        profile.employee_id,
-      p_employee_name:      fullName,
-      p_date:               today,
-      p_status:             status,
-      p_location:           location ?? null,
-      p_ip_address:         ip_address ?? null,
-      p_notes:              checkInData?.notes ?? null,
+    const { location, error: locError } = await getDeviceLocation();
+    const { data, error } = await supabase.rpc('attendance_sign_in', {
+      p_lat:                location?.lat ?? null,
+      p_lng:                location?.lng ?? null,
+      p_accuracy:           location?.accuracy ?? null,
       p_selfie_url:         checkInData?.selfie_url ?? null,
       p_face_match_score:   checkInData?.face_match_score ?? null,
       p_face_verified_auto: checkInData?.face_verified_auto ?? null,
+      p_notes:              checkInData?.notes ?? null,
     });
-
-    const record = Array.isArray(data) ? data[0] : data;
-    return { data: record, error };
+    if (error && !location && locError && /location/i.test(error.message)) {
+      return { data: null, error: { message: locError } };
+    }
+    return { data: data as AttendanceRecord | null, error };
   } catch (error) {
     console.error('Error checking in:', error);
     return { data: null, error };
   }
 };
 
-// Mobile Check In - Enhanced check-in with GPS, geofencing, and offline support
+// Mobile: same as checkIn, but with no signal the sign-in is kept on the phone
+// (time + GPS) and sent when back online — the server then marks it for review.
 export const mobileCheckIn = async (checkInData?: CheckInData) => {
   try {
+    if (navigator.onLine || !Capacitor.isNativePlatform()) return await checkIn(checkInData);
+
     const { data: { user } } = await supabase.auth.getUser();
-    if (!user) {
-      return { data: null, error: { message: 'Not authenticated' } };
+    if (!user) return { data: null, error: { message: 'Not authenticated' } };
+    const { location, error: locError } = await getDeviceLocation();
+    if (!location) return { data: null, error: { message: `Location required: ${locError}` } };
+    if (!offlineStorage.isAvailable()) {
+      return { data: null, error: { message: 'Cannot sign in offline - offline storage not available' } };
     }
-
-    // Get user profile
-    const { data: profile } = await supabase
-      .from('users_profile')
-      .select('employee_id, first_name, last_name')
-      .eq('id', user.id)
-      .single();
-
-    if (!profile) {
-      return { data: null, error: { message: 'User profile not found' } };
-    }
-
-    const fullName = `${profile.first_name} ${profile.last_name}`;
-
-    // Get GPS location using Capacitor on mobile
-    let locationResult = null;
-    let coords = null;
-    let locationString = checkInData?.location;
-
-    if (Capacitor.isNativePlatform()) {
-      locationResult = await locationService.getCurrentLocation();
-      
-      if (!locationResult.success || !locationResult.coordinates) {
-        return { 
-          data: null, 
-          error: { message: `Location required: ${locationResult.error || 'Could not get GPS location'}` } 
-        };
-      }
-
-      coords = locationResult.coordinates;
-      locationString = locationService.formatCoordinates(coords.latitude, coords.longitude);
-
-      // Check if within office geofence
-      const geofenceCheck = await geofencingService.checkIfAtOffice();
-      if (!geofenceCheck.isAtOffice) {
-        return {
-          data: null,
-          error: { 
-            message: `You must be at the office to check in. You are ${geofenceCheck.distance}m away.` 
-          }
-        };
-      }
-    }
-
-    // Get attendance settings
-    const settings = await getAttendanceSettings();
-    const nowApprox = new Date(); // approximate — used only for late/present status calc
-    const today = nowApprox.toLocaleDateString('en-CA', { timeZone: 'Africa/Nairobi' });
-
-    // Determine late/present status (approximate — actual stored time is server now())
-    let status: AttendanceRecord['status'] = 'present';
-    if (settings.data) {
-      const workStartTime = new Date(`${today}T${settings.data.work_start_time}+03:00`);
-      const minutesLate = (nowApprox.getTime() - workStartTime.getTime()) / (1000 * 60);
-      if (minutesLate > settings.data.late_threshold_minutes) {
-        status = 'late';
-      }
-    }
-
-    // Check if online
-    const isOnline = navigator.onLine;
-
-    // Offline path (mobile only) — queue locally; sync when back online
-    if (!isOnline && Capacitor.isNativePlatform() && coords) {
-      if (!offlineStorage.isAvailable()) {
-        return {
-          data: null,
-          error: { message: 'Cannot check in offline - offline storage not available' }
-        };
-      }
-      // For offline queue we must store a client time — it will be corrected to
-      // server time when the sync RPC runs on reconnect.
-      const clientTime = nowApprox.toISOString();
-      const offlineId = await offlineStorage.saveAttendance({
-        user_id: user.id,
-        employee_id: profile.employee_id,
-        employee_name: fullName,
-        check_in_time: clientTime,
-        date: today,
-        status,
-        location: locationString || '',
-        coords_lat: coords.latitude,
-        coords_lng: coords.longitude,
-        notes: checkInData?.notes,
-        created_at: clientTime
-      });
-
-      return {
-        data: {
-          id: `offline_${offlineId}`,
-          user_id: user.id,
-          employee_id: profile.employee_id,
-          employee_name: fullName,
-          check_in_time: clientTime,
-          check_out_time: null,
-          date: today,
-          status,
-          location: locationString,
-          notes: checkInData?.notes,
-          created_at: clientTime,
-          updated_at: clientTime
-        } as AttendanceRecord,
-        error: null,
-        offline: true
-      };
-    }
-
-    // Online path — server sets check_in_time = now() (cannot be spoofed)
-    const ipAddress = !Capacitor.isNativePlatform() ? await getUserIP() : null;
-    const { data, error } = await supabase.rpc('server_clock_in', {
-      p_employee_id:        profile.employee_id,
-      p_employee_name:      fullName,
-      p_date:               today,
-      p_status:             status,
-      p_location:           locationString ?? null,
-      p_ip_address:         ipAddress ?? null,
-      p_notes:              checkInData?.notes ?? null,
-      p_selfie_url:         checkInData?.selfie_url ?? null,
-      p_face_match_score:   checkInData?.face_match_score ?? null,
-      p_face_verified_auto: checkInData?.face_verified_auto ?? null,
+    const capturedAt = new Date().toISOString();
+    const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Nairobi' });
+    const offlineId = await offlineStorage.saveAttendance({
+      user_id: user.id, employee_id: '', employee_name: '',
+      check_in_time: capturedAt, date: today, status: 'present',
+      location: locationService.formatCoordinates(location.lat, location.lng),
+      coords_lat: location.lat, coords_lng: location.lng,
+      notes: checkInData?.notes, created_at: capturedAt,
     });
-
-    const record = Array.isArray(data) ? data[0] : data;
-    return { data: record, error, offline: false };
+    return {
+      data: {
+        id: `offline_${offlineId}`, user_id: user.id, employee_id: '', employee_name: '',
+        check_in_time: capturedAt, check_out_time: null, date: today, status: 'present',
+        notes: checkInData?.notes, created_at: capturedAt, updated_at: capturedAt,
+      } as AttendanceRecord,
+      error: null,
+      offline: true,
+    };
   } catch (error) {
     console.error('Error in mobile check-in:', error);
     return { data: null, error };
@@ -630,149 +390,69 @@ export const checkLocationForCheckout = async (): Promise<{
 
 // Check out - Update today's attendance record with check-out time
 // Enforces office presence: uses last_office_presence if not currently at office
+// Sign out — allowed from anywhere; away from the office is noted, not blocked.
 export const checkOut = async (notes?: string) => {
   try {
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) {
-      return { data: null, error: { message: 'Not authenticated' } };
-    }
-
-    const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Nairobi' });
-    
-    // First, get today's record
-    const { data: todayRecord, error: fetchError } = await supabase
-      .from('attendance_records')
-      .select('*')
-      .eq('user_id', user.id)
-      .eq('date', today)
-      .single();
-
-    if (fetchError || !todayRecord) {
-      return { 
-        data: null, 
-        error: { message: 'No check-in record found for today. Please check in first.' } 
-      };
-    }
-
-    if (todayRecord.check_out_time) {
-      return { 
-        data: null, 
-        error: { message: 'You have already checked out today.' } 
-      };
-    }
-
-    // Check if geofence enforcement should adjust the checkout time
-    let checkOutTime = new Date().toISOString();
-    let usedLastPresence = false;
-
-    // ── GEOFENCE-AWARE CHECKOUT (web + native) ──────────────────────────────
-    // When geofence is enabled, check whether the employee is at the office.
-    // If away: use last_office_presence (if tracked) or today's work_end_time
-    // as the recorded checkout. We NEVER block checkout outright — the employee
-    // must always be able to sign out.
-    try {
-      const { data: geofenceRows } = await supabase.rpc('get_geofence_config');
-      const geofenceConfig = Array.isArray(geofenceRows) ? geofenceRows[0] : geofenceRows;
-
-      if (geofenceConfig?.enforce_geofence) {
-        let isAtOfficeNow = true; // default: assume at office on error
-
-        if (Capacitor.isNativePlatform()) {
-          const { geofencingService } = await import('./geofencingService');
-          const officeCheck = await geofencingService.checkIfAtOffice();
-          isAtOfficeNow = officeCheck.isAtOffice;
-        } else if (navigator.geolocation) {
-          // Web: ask browser for location, check against ALL active office locations
-          const coords = await new Promise<GeolocationCoordinates | null>((resolve) => {
-            navigator.geolocation.getCurrentPosition(
-              (pos) => resolve(pos.coords),
-              () => resolve(null),
-              { timeout: 15000, enableHighAccuracy: false }
-            );
-          });
-          if (coords) {
-            const offices = await loadAllGeofenceConfigs();
-            isAtOfficeNow = offices.some(office => {
-              const dist = locationService.calculateDistance(
-                coords.latitude,
-                coords.longitude,
-                office.latitude,
-                office.longitude
-              );
-              return dist <= office.radius;
-            });
-          }
-          // If coords are null (permission denied), treat as unknown → keep current time
-        }
-
-        if (!isAtOfficeNow) {
-          return {
-            data: null,
-            error: { message: 'Sign-out is restricted to the office zone. You are currently outside the office premises. Please return to the office to sign out, or contact HR if you need an override.' }
-          };
-        }
-      }
-    } catch (geoError) {
-      console.warn('⚠️ Could not verify office location, proceeding with current time:', geoError);
-    }
-    // ── END GEOFENCE-AWARE CHECKOUT ──────────────────────────────────────────
-    
-    // When geofence detected the employee left early, use the recorded presence time
-    // (a server-stored timestamp). For the normal at-office path, use server_clock_out
-    // RPC which sets check_out_time = now() server-side — cannot be spoofed.
-    let data: any, error: any;
-
-    if (usedLastPresence) {
-      // Remote checkout — build a note HR can read
-      const timeStr = new Date(checkOutTime).toLocaleTimeString('en-KE', { timeZone: 'Africa/Nairobi', hour: '2-digit', minute: '2-digit' });
-      const isReconstructed = todayRecord.last_office_presence &&
-        new Date(todayRecord.last_office_presence).toLocaleDateString('en-CA', { timeZone: 'Africa/Nairobi' }) === today &&
-        checkOutTime === todayRecord.last_office_presence;
-      const autoNote = isReconstructed
-        ? `Remote checkout — last seen at office at ${timeStr}`
-        : `Remote checkout — checked out from outside office at ${timeStr}`;
-      const checkoutNotes = notes ? `${notes} [${autoNote}]` : autoNote;
-
-      const workHours = todayRecord.check_in_time
-        ? parseFloat(((new Date(checkOutTime).getTime() - new Date(todayRecord.check_in_time).getTime()) / 3600000).toFixed(2))
-        : null;
-
-      ({ data, error } = await supabase
-        .from('attendance_records')
-        .update({ check_out_time: checkOutTime, notes: checkoutNotes, work_hours: workHours })
-        .eq('id', todayRecord.id)
-        .select()
-        .single());
-
-      if (data) {
-        const timeStr = new Date(checkOutTime).toLocaleTimeString('en-KE', { timeZone: 'Africa/Nairobi', hour: '2-digit', minute: '2-digit' });
-        const isReconstructed = todayRecord.last_office_presence &&
-          new Date(todayRecord.last_office_presence).toLocaleDateString('en-CA', { timeZone: 'Africa/Nairobi' }) === today &&
-          checkOutTime === todayRecord.last_office_presence;
-        return {
-          data,
-          error: null,
-          warning: isReconstructed
-            ? `Checkout recorded at ${timeStr} — that is when you were last detected at the office.`
-            : `Checkout recorded at ${timeStr} (remote checkout outside office).`
-        };
-      }
-    } else {
-      // Normal path — server sets check_out_time = now()
-      const checkoutNotes = notes ?? todayRecord.notes ?? null;
-      const result = await supabase.rpc('server_clock_out', {
-        p_record_id: todayRecord.id,
-        p_notes: checkoutNotes,
-      });
-      data = Array.isArray(result.data) ? result.data[0] : result.data;
-      error = result.error;
-    }
-
-    return { data, error };
+    const { location } = await getDeviceLocation();
+    const { data, error } = await supabase.rpc('attendance_sign_out', {
+      p_lat: location?.lat ?? null,
+      p_lng: location?.lng ?? null,
+      p_accuracy: location?.accuracy ?? null,
+      p_notes: notes ?? null,
+    });
+    const rec = data as (AttendanceRecord & { check_out_away?: boolean | null }) | null;
+    return {
+      data: rec,
+      error,
+      warning: rec?.check_out_away ? 'You signed out away from the office — this is noted on your record.' : undefined,
+    };
   } catch (error) {
     console.error('Error checking out:', error);
     return { data: null, error };
   }
+};
+
+// ─── Missed sign-outs and review (migration 087) ────────────────────────────
+
+/** My earlier days (last 14) that were never signed out and not yet declared. */
+export const getUnclosedPastDays = async (): Promise<AttendanceRecord[]> => {
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return [];
+  const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Nairobi' });
+  const from = new Date(Date.now() - 14 * 86400000).toLocaleDateString('en-CA', { timeZone: 'Africa/Nairobi' });
+  const { data, error } = await supabase.from('attendance_records').select('*')
+    .eq('user_id', user.id).lt('date', today).gte('date', from).is('check_out_time', null).order('date');
+  if (error) throw error;
+  return (data as AttendanceRecord[]) || [];
+};
+
+/** Say when you finished on a day you forgot to sign out (reviewed by your HOD or HR). */
+export const declareFinishTime = async (recordId: string, finishAt: string, reason: string) => {
+  const { data, error } = await supabase.rpc('attendance_declare_finish', {
+    p_record_id: recordId, p_finish: finishAt, p_reason: reason,
+  });
+  if (error) throw error;
+  return data as AttendanceRecord;
+};
+
+export type ReviewRecord = AttendanceRecord & {
+  needs_review: boolean; review_reason: string | null; declared_reason: string | null;
+  is_offline_sync: boolean; check_out_away?: boolean | null;
+};
+
+/** Records waiting for an HOD/HR decision (RLS limits HODs to their department). */
+export const getAttendanceForReview = async (): Promise<ReviewRecord[]> => {
+  const { data, error } = await supabase.from('attendance_records').select('*')
+    .eq('needs_review', true).order('date', { ascending: false }).limit(200);
+  if (error) throw error;
+  return (data as ReviewRecord[]) || [];
+};
+
+export const reviewAttendance = async (recordId: string, approve: boolean, checkOutAt?: string, note?: string) => {
+  const { error } = await supabase.rpc('attendance_review', {
+    p_record_id: recordId, p_approve: approve, p_check_out: checkOutAt ?? null, p_note: note ?? null,
+  });
+  if (error) throw error;
 };
 
 // Get attendance history for current user

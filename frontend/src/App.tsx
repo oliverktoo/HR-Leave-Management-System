@@ -79,6 +79,7 @@ const StaffAttendance = lazy(() => import('./components/attendance/StaffAttendan
 const AdminAttendance = lazy(() => import('./components/attendance/AdminAttendance').then(m => ({ default: m.AdminAttendance })));
 const AdminAttendanceDashboard = lazy(() => import('./components/attendance/AdminAttendanceDashboard').then(m => ({ default: m.AdminAttendanceDashboard })));
 const MissedCheckoutReport = lazy(() => import('./components/attendance/MissedCheckoutReport'));
+const AttendanceReview = lazy(() => import('./components/attendance/AttendanceReview'));
 const AttendanceReports = lazy(() => import('./components/attendance/AttendanceReports').then(m => ({ default: m.AttendanceReports })));
 const GeofenceSettings = lazy(() => import('./components/admin/GeofenceSettings').then(m => ({ default: m.GeofenceSettings })));
 
@@ -474,6 +475,14 @@ function App() {
             element={
               <ProtectedRoute allowedRoles={['hr_admin', 'super_admin', 'ceo', 'auditor']}>
                 <MissedCheckoutReport />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/attendance/review"
+            element={
+              <ProtectedRoute allowedRoles={['hr_admin', 'super_admin', 'hod']}>
+                <AttendanceReview />
               </ProtectedRoute>
             }
           />

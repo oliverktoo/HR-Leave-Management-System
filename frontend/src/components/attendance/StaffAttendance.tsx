@@ -10,6 +10,8 @@ import {
   getAttendanceHistory,
   getAttendanceStats,
   isLateDepatureWindow,
+  getUnclosedPastDays,
+  declareFinishTime,
   type AttendanceRecord
 } from '../../services/attendanceService';
 import { Capacitor } from '@capacitor/core';
@@ -39,6 +41,12 @@ export const StaffAttendance = () => {
   const [showSelfie, setShowSelfie] = useState(false);
   const [, setSelfieUrl] = useState<string | null>(null);
   const [verificationResult, setVerificationResult] = useState<VerificationResult | null>(null);
+  // Days I forgot to sign out (migration 087): ask when I finished
+  const [unclosed, setUnclosed] = useState<AttendanceRecord[]>([]);
+  const [finishTime, setFinishTime] = useState('17:00');
+  const [finishReason, setFinishReason] = useState('');
+  const [finishError, setFinishError] = useState('');
+  const [declaring, setDeclaring] = useState(false);
   const [locationStatus, setLocationStatus] = useState<{
     geofenceEnabled: boolean;
     isAtOffice: boolean | null;
@@ -63,7 +71,7 @@ export const StaffAttendance = () => {
     const checkLateDeparture = async () => {
       const late = await isLateDepatureWindow();
       if (late) {
-        setWarning('It is after 7pm. Please check out before 8pm or the system will auto-checkout based on your last recorded office presence.');
+        setWarning('It is after 7pm and you are still signed in. Please sign out when you finish — you can sign out from anywhere.');
       }
     };
 
@@ -93,6 +101,9 @@ export const StaffAttendance = () => {
       // Load stats
       const { data: statsData } = await getAttendanceStats();
       setStats(statsData);
+
+      // Earlier days never signed out
+      try { setUnclosed(await getUnclosedPastDays()); } catch { setUnclosed([]); }
     } catch (err) {
       console.error('Error loading attendance data:', err);
       setError('Failed to load attendance data');
@@ -164,22 +175,30 @@ export const StaffAttendance = () => {
     }
   };
 
-  // Step 1b: User skips selfie — check in without photo
+  // Selfie closed without a photo: a selfie is required to sign in (FKF policy).
+  const handleSelfieCancel = () => {
+    setShowSelfie(false);
+    setError('A selfie is required to sign in. Tap Sign In again and take your photo.');
+  };
+
+  // No signal on the phone: sign in without a selfie — kept on the phone, sent
+  // when back online, and reviewed by your HOD or HR.
+  const canSignInOffline = Capacitor.isNativePlatform() && !navigator.onLine;
   const handleSelfieSkip = async () => {
+    if (!canSignInOffline) { handleSelfieCancel(); return; }
     setShowSelfie(false);
     setActionLoading(true);
     setError('');
     setSuccess('');
 
     try {
-      const checkInFunction = Capacitor.isNativePlatform() ? mobileCheckIn : checkIn;
-      const result = await checkInFunction({ notes });
+      const result = await mobileCheckIn({ notes });
 
       if (result.error) {
         setError((result.error as any).message || 'Failed to check in');
       } else {
         const message = (result as any).offline
-          ? 'Checked in offline. Will sync when online.'
+          ? 'Signed in offline. It will be sent when you are back online and checked by your HOD or HR.'
           : 'Successfully checked in!';
         setSuccess(message);
         setTodayAttendance(result.data);
@@ -239,6 +258,25 @@ export const StaffAttendance = () => {
       setError(err.message || 'An error occurred while checking out');
     } finally {
       setActionLoading(false);
+    }
+  };
+
+  const handleDeclareFinish = async () => {
+    const day = unclosed[0];
+    if (!day) return;
+    if (!finishReason.trim()) { setFinishError('Say briefly why you did not sign out.'); return; }
+    setDeclaring(true);
+    setFinishError('');
+    try {
+      await declareFinishTime(day.id, `${day.date}T${finishTime}:00+03:00`, finishReason.trim());
+      setUnclosed(prev => prev.slice(1));
+      setFinishReason('');
+      setFinishTime('17:00');
+      setSuccess('Thanks — your finish time has been sent to your HOD for confirmation.');
+    } catch (err: any) {
+      setFinishError(err.message || 'Could not save your finish time');
+    } finally {
+      setDeclaring(false);
     }
   };
 
@@ -757,6 +795,38 @@ export const StaffAttendance = () => {
       </div>
     </div>
 
+    {/* Missed sign-out: when did you finish? */}
+    {unclosed.length > 0 && !showSelfie && !showCheckoutConfirm && (
+      <div style={{
+        position: 'fixed', inset: 0, backgroundColor: 'rgba(0,0,0,0.5)',
+        display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: '1rem'
+      }}>
+        <div style={{
+          backgroundColor: 'var(--white)', borderRadius: '1rem', padding: '1.5rem',
+          width: '100%', maxWidth: '440px', boxShadow: '0 20px 60px rgba(0,0,0,0.3)'
+        }}>
+          <h3 style={{ margin: '0 0 0.5rem', fontSize: '1.15rem', fontWeight: 700, color: 'var(--gray-900)' }}>
+            🕔 You didn't sign out on {new Date(unclosed[0].date + 'T12:00:00').toLocaleDateString('en-KE', { weekday: 'long', day: 'numeric', month: 'short' })}
+          </h3>
+          <p style={{ margin: '0 0 1rem', color: 'var(--gray-600)', fontSize: '0.9rem' }}>
+            You signed in at {formatTime(unclosed[0].check_in_time)}. When did you finish that day? Your HOD will confirm it
+            {unclosed.length > 1 ? ` (${unclosed.length - 1} more day${unclosed.length > 2 ? 's' : ''} after this)` : ''}.
+          </p>
+          <label className="form-label">Finished at</label>
+          <input type="time" className="form-control" value={finishTime} onChange={e => setFinishTime(e.target.value)}
+            style={{ maxWidth: 160, marginBottom: '0.75rem' }} />
+          <label className="form-label">Why didn't you sign out?</label>
+          <textarea className="form-control" rows={2} value={finishReason} onChange={e => setFinishReason(e.target.value)}
+            placeholder="e.g. Went straight to a meeting at Kasarani; phone battery died" />
+          {finishError && <div className="error-message" style={{ marginTop: '0.75rem' }}>{finishError}</div>}
+          <button className="btn btn-primary" style={{ width: '100%', marginTop: '1rem', padding: '0.75rem' }}
+            onClick={handleDeclareFinish} disabled={declaring}>
+            {declaring ? 'Sending…' : 'Send to my HOD'}
+          </button>
+        </div>
+      </div>
+    )}
+
     {/* Checkout Confirmation Modal */}
 
     {/* Selfie Capture modal for check-in */}
@@ -766,8 +836,8 @@ export const StaffAttendance = () => {
           userId={user.id}
           context="check_in"
           onCapture={handleSelfieCapture}
-          onCancel={handleSelfieSkip}
-          onSkip={handleSelfieSkip}
+          onCancel={handleSelfieCancel}
+          onSkip={canSignInOffline ? handleSelfieSkip : undefined}
         />
       </div>
     )}
@@ -805,19 +875,17 @@ export const StaffAttendance = () => {
               </div>
             ) : locationStatus.isAtOffice === false ? (
               <div style={{
-                backgroundColor: '#fef2f2', border: '1px solid #fca5a5',
+                backgroundColor: '#fffbeb', border: '1px solid #fde68a',
                 borderRadius: '0.75rem', padding: '1rem', marginBottom: '1.5rem'
               }}>
-                <p style={{ margin: 0, color: '#991b1b', fontWeight: '700', fontSize: '1rem' }}>
-                  🚫 Sign-out blocked — you are outside the office
+                <p style={{ margin: 0, color: '#92400e', fontWeight: '700', fontSize: '1rem' }}>
+                  📍 You are away from the office
                 </p>
-                <p style={{ margin: '0.5rem 0 0', color: '#b91c1c', fontSize: '0.875rem' }}>
+                <p style={{ margin: '0.5rem 0 0', color: '#92400e', fontSize: '0.875rem' }}>
                   {locationStatus.distance !== undefined
                     ? `You are ${locationStatus.distance}m from ${locationStatus.officeName || 'the office'}.`
                     : `You are outside ${locationStatus.officeName || 'the office'}.`}
-                </p>
-                <p style={{ margin: '0.5rem 0 0', color: '#7f1d1d', fontSize: '0.875rem', fontWeight: '500' }}>
-                  Please return to the office premises to sign out. Contact HR if you need an override.
+                  {' '}You can still sign out — the time is recorded as now and your record notes that you signed out away from the office.
                 </p>
               </div>
             ) : (
@@ -846,11 +914,11 @@ export const StaffAttendance = () => {
             </button>
             <button
               onClick={handleCheckOut}
-              disabled={locationChecking || locationStatus?.isAtOffice === false}
+              disabled={locationChecking}
               className="btn btn-danger"
-              style={{ flex: 1, padding: '0.75rem', opacity: locationStatus?.isAtOffice === false ? 0.4 : 1, cursor: locationStatus?.isAtOffice === false ? 'not-allowed' : 'pointer' }}
+              style={{ flex: 1, padding: '0.75rem' }}
             >
-              {locationStatus?.isAtOffice === false ? 'Cannot Sign Out' : 'Confirm Check Out'}
+              Confirm Check Out
             </button>
           </div>
         </div>
