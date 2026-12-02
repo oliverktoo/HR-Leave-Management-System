@@ -60,7 +60,7 @@ export function SalaryChangeLog() {
       try {
         // Load all employees for the filter/selector
         const { data: emps } = await supabase
-          .from('users_profile')
+          .from('users_profile_safe')
           .select('id, employee_id, first_name, last_name, basic_salary')
           .eq('is_active', true)
           .order('first_name');

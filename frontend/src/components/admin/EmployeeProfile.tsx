@@ -74,7 +74,7 @@ export function EmployeeProfile() {
         assetsRes,
         discRes,
       ] = await Promise.all([
-        supabase.from('users_profile').select('*, profile_photo_url, face_descriptor').eq('id', userId).single(),
+        supabase.from('users_profile_safe').select('*, profile_photo_url, face_descriptor').eq('id', userId).single(),
         getLeaveBalances(userId),
         getLeaveRequests(userId, {}),
         supabase.from('attendance_records').select('*').eq('user_id', userId).order('date', { ascending: false }).limit(60),

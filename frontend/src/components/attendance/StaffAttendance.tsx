@@ -165,7 +165,7 @@ export const StaffAttendance = () => {
         const { data: { user: authUser } } = await supabase.auth.getUser();
         if (authUser) {
           const { data: profileData } = await supabase
-            .from('users_profile')
+            .from('users_profile_safe')
             .select('face_descriptor')
             .eq('id', authUser.id)
             .single();

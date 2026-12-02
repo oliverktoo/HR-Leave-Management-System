@@ -867,7 +867,7 @@ export async function getPayrollLines(runId: string): Promise<PayrollLine[]> {
   const userIds = [...new Set(lines.map(l => l.user_id))];
   if (userIds.length > 0) {
     const { data: profiles } = await supabase
-      .from('users_profile')
+      .from('users_profile_safe')
       .select('id, first_name, last_name, kra_pin, nssf_number, bank_name, bank_account_number, department_id, payroll_active, is_active')
       .in('id', userIds);
     const profileMap: Record<string, PayrollLine['profile']> = {};
@@ -990,7 +990,7 @@ export async function computeAndSaveRun(runId: string): Promise<{
   const [settings, empResult, wdResult, absenceResult, existingLinesResult, exclusionsResult, attendanceResult, finalDuesResult] = await Promise.all([
     getPayrollSettings(),
     supabase
-      .from('users_profile')
+      .from('users_profile_safe')
       .select(PAYROLL_PROFILE_COLUMNS)
       .eq('payroll_active', true)
       .eq('is_active', true),
@@ -1304,7 +1304,7 @@ export async function advancePayrollRunStatus(
 
 export async function getEmployeePayrollProfiles(includeInactive = false): Promise<EmployeePayrollProfile[]> {
   let query = supabase
-    .from('users_profile')
+    .from('users_profile_safe')
     .select(
       'id, employee_id, first_name, last_name, department_id, job_title, is_active, ' +
       'kra_pin, nssf_number, sha_number, helb_account, helb_monthly_amount, ' +
@@ -1857,7 +1857,7 @@ export async function saveVariablePayForLine(
 
   // Load the employee profile (fixed pay + tax circumstances)
   const { data: empData, error: empErr } = await supabase
-    .from('users_profile')
+    .from('users_profile_safe')
     .select(PAYROLL_PROFILE_COLUMNS)
     .eq('id', line.user_id)
     .single();
@@ -1978,7 +1978,7 @@ export async function loadArrearsBases(
   const remaining = months.filter(m => !out[m]);
   if (remaining.length > 0) {
     const { data: emp } = await supabase
-      .from('users_profile').select('employee_id, kra_pin').eq('id', userId).maybeSingle();
+      .from('users_profile_safe').select('employee_id, kra_pin').eq('id', userId).maybeSingle();
     const years = [...new Set(remaining.map(m => Number(m.slice(0, 4))))];
     const { data: imports, error } = await supabase
       .from('p9_historical_imports').select('year, data').in('year', years);
@@ -2012,7 +2012,7 @@ export async function previewArrearsForLine(
   const paymentMonth = `${run.pay_period_year}-${String(run.pay_period_month).padStart(2, '0')}`;
 
   const { data: prof, error: profErr } = await supabase
-    .from('users_profile').select('tax_residency, tax_employment_category').eq('id', line.user_id).single();
+    .from('users_profile_safe').select('tax_residency, tax_employment_category').eq('id', line.user_id).single();
   if (profErr) throw profErr;
   const basis: TaxBasis = prof.tax_employment_category === 'secondary' ? 'secondary'
     : prof.tax_residency === 'non_resident' ? 'non_resident' : 'resident';
@@ -2150,7 +2150,7 @@ export async function getFinalDuesContext(lineId: string): Promise<FinalDuesCont
   const periodEnd = periodEndDate(run.pay_period_year, run.pay_period_month);
 
   const [profRes, exitRes, savedRes, wdRes] = await Promise.all([
-    supabase.from('users_profile')
+    supabase.from('users_profile_safe')
       .select('first_name, last_name, basic_salary, allowances, hire_date, contract_start_date, contract_end_date')
       .eq('id', line.user_id).single(),
     supabase.from('exit_requests')
@@ -2208,7 +2208,7 @@ export async function previewFinalDues(lineId: string, inp: FinalDuesInputs): Pr
   const paymentMonth = `${run.pay_period_year}-${String(run.pay_period_month).padStart(2, '0')}`;
 
   const { data: emp, error: empErr } = await supabase
-    .from('users_profile').select(PAYROLL_PROFILE_COLUMNS).eq('id', line.user_id).single();
+    .from('users_profile_safe').select(PAYROLL_PROFILE_COLUMNS).eq('id', line.user_id).single();
   if (empErr) throw empErr;
   const profile = toPayrollProfile(emp as unknown as Record<string, unknown>);
   const basis: TaxBasis = profile.tax_employment_category === 'secondary' ? 'secondary'

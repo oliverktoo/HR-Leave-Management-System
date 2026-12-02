@@ -124,7 +124,7 @@ export const getUserProfile = async (
     console.log('Fetching profile for user ID:', userId);
     
     const { data, error } = await supabase
-      .from('users_profile')
+      .from('users_profile_safe')
       .select('*')
       .eq('id', userId)
       .single();
