@@ -103,11 +103,11 @@ export function printShell(o: PrintShellOptions): string {
 }
 
 /** Letterhead block used at the top of every FKF document. */
-export function letterhead(title: string, sub: string[] = []): string {
+export function letterhead(title: string, sub: string[] = [], opts: { logoOnly?: boolean } = {}): string {
   return `<div class="lh">
-    <img src="${fkfLogoUrl()}" alt="FKF">
-    <div><div class="org">FOOTBALL KENYA FEDERATION</div>
-      <div class="org-sub">Kandanda House, Kasarani, Nairobi · www.footballkenya.org</div></div>
+    <img src="${fkfLogoUrl()}" alt="Football Kenya Federation"${opts.logoOnly ? ' style="width:80px"' : ''}>
+    ${opts.logoOnly ? '' : `<div><div class="org">FOOTBALL KENYA FEDERATION</div>
+      <div class="org-sub">Kandanda House, Kasarani, Nairobi · www.footballkenya.org</div></div>`}
     <div class="doc-title"><h2>${esc(title)}</h2>${sub.map(s => `<p>${s}</p>`).join('')}</div>
   </div>`;
 }

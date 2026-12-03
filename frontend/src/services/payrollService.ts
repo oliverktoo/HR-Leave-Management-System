@@ -1754,7 +1754,7 @@ export function generatePayslipHtml(line: PayrollLine, run: PayslipPeriod): stri
   @media print { .net-box, thead th { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
 `;
   const body = `
-${letterhead('PAYSLIP', [esc(period), '<span style="color:#dc2626;font-weight:700">CONFIDENTIAL</span>'])}
+${letterhead('PAYSLIP', [esc(period), '<span style="color:#dc2626;font-weight:700">CONFIDENTIAL</span>'], { logoOnly: true })}
 
 <div class="employee-grid">
   <div><div class="label">Employee Name</div><div class="value">${empName}</div></div>
@@ -1812,7 +1812,7 @@ ${taxComputationHtml(line, kes)}
 <div class="footer">
   This payslip is computer-generated and does not require a signature. &nbsp;|&nbsp;
   FKF/HR/POL/2026/004 &nbsp;|&nbsp; Records retained for 7 years per Employment Act 2007.
-  <br>For queries contact: payroll@footballkenya.org
+  <br>For queries contact: payroll@footballkenya.org &nbsp;|&nbsp; www.footballkenya.org
 </div>`;
 
   return printShell({ title: `Payslip — ${empName} — ${period}`, body, css, kind: 'payslip', defaultSize: 'A4' });
