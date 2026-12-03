@@ -686,7 +686,7 @@ export function PayrollRunDetail() {
                         {(line.leave_days > 0 || line.ooo_days > 0) && (
                           <div style={{ fontSize: '0.7rem', color: '#f59e0b' }}>
                             {line.leave_days > 0 && `${line.leave_days}d leave `}
-                            {line.ooo_days > 0 && `${line.ooo_days}d OOO`}
+                            {line.ooo_days > 0 && `${line.ooo_days}d unpaid away`}
                           </div>
                         )}
                       </td>

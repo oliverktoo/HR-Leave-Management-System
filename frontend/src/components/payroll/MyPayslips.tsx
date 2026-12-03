@@ -233,7 +233,7 @@ function Payslip({ run, line }: { run: MyPayslipRun; line: PayrollLine }) {
           <InfoRow label="Unpaid Days"
             value={[
               line.leave_days > 0 ? `${line.leave_days} unpaid leave` : '',
-              line.ooo_days   > 0 ? `${line.ooo_days} OOO`   : '',
+              line.ooo_days   > 0 ? `${line.ooo_days} unpaid away`   : '',
               (line.pre_hire_days ?? 0) > 0 ? `${line.pre_hire_days} before start date` : '',
               (line.att_unpaid_days ?? 0) > 0 ? `${line.att_unpaid_days} absent` : '',
             ].filter(Boolean).join(', ')}

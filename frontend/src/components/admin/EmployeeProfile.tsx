@@ -32,6 +32,10 @@ export function EmployeeProfile() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { profile: authProfile } = useAuth();
+  // Same rule as the database (098): yourself, HR, super admin, Finance, CEO, auditors
+  const viewerRoles = [authProfile?.role, (authProfile as { secondary_role?: string } | null)?.secondary_role];
+  const canSeePay = authProfile?.id === id
+    || viewerRoles.some(r => ['hr_admin', 'super_admin', 'finance', 'ceo', 'auditor'].includes(r ?? ''));
   const [activeTab, setActiveTab] = useState<Tab>('overview');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -67,7 +71,6 @@ export function EmployeeProfile() {
         attRes,
         docsRes,
         docComp,
-        payRes,
         benRes,
         trainRes,
         skillRes,
@@ -80,7 +83,6 @@ export function EmployeeProfile() {
         supabase.from('attendance_records').select('*').eq('user_id', userId).order('date', { ascending: false }).limit(60),
         getUserDocuments(userId),
         getDocumentCompletion(userId),
-        supabase.from('payroll_employee_profiles').select('*').eq('user_id', userId).maybeSingle(),
         getAllBenefits(userId),
         getAllEmployeeTraining({ userId }),
         getAllSkills(userId),
@@ -106,7 +108,9 @@ export function EmployeeProfile() {
       if (attRes.data)    setAttendance(attRes.data);
       if (docsRes.data)   setDocs(docsRes.data);
       if (docComp.data)   setDocCompletion(docComp.data);
-      if (payRes.data)    setPayrollProfile(payRes.data);
+      // Pay details come from the profile itself (users_profile_safe shows them only to
+      // the person, HR, Finance, the CEO and auditors — blank for anyone else)
+      setPayrollProfile(profileRes.data);
       setBenefits(benRes);
       setTraining(trainRes);
       setSkills(skillRes);
@@ -295,7 +299,7 @@ export function EmployeeProfile() {
                   { title: 'Leave Balances', icon: '🏖️', tab: 'leave' as Tab, items: leaveBalances.slice(0, 3).map(b => { const rem = Math.max(0, (b.annual_allocation ?? 0) + (b.carryforward_days ?? 0) - (b.used_days ?? 0) - (b.pending_days ?? 0)); return `${(b as any).leave_types?.name ?? 'Leave'}: ${rem} days left`; }) },
                   { title: 'Recent Attendance', icon: '📅', tab: 'attendance' as Tab, items: attendance.slice(0, 3).map(a => `${fmtDate(a.date)} — ${a.status ?? (a.check_in_time ? 'present' : 'absent')}`) },
                   { title: 'Documents', icon: '📁', tab: 'documents' as Tab, items: [`${docCompletion?.completed ?? 0} / ${docCompletion?.total_required ?? 0} required docs submitted`, `${Math.max(0, (docCompletion?.total_required ?? 0) - (docCompletion?.completed ?? 0))} missing`] },
-                  { title: 'Payroll', icon: '💰', tab: 'payroll' as Tab, items: payrollProfile ? [`Basic salary: KES ${Number(payrollProfile.basic_salary ?? 0).toLocaleString('en-KE')}`, `KRA PIN: ${payrollProfile.kra_pin || 'Not set'}`] : ['No payroll profile'] },
+                  { title: 'Payroll', icon: '💰', tab: 'payroll' as Tab, items: !canSeePay ? ['Visible to HR and Finance only'] : payrollProfile ? [`Basic salary: KES ${Number(payrollProfile.basic_salary ?? 0).toLocaleString('en-KE')}`, `KRA PIN: ${payrollProfile.kra_pin || 'Not set'}`] : ['No payroll profile'] },
                   { title: 'Active Assets', icon: '📦', tab: 'assets' as Tab, items: assets.slice(0, 3).map(a => a.assets?.name ?? 'Asset') },
                   { title: 'Benefits', icon: '🎁', tab: 'benefits' as Tab, items: benefits.slice(0, 3).map(b => BENEFIT_TYPE_LABELS[b.benefit_type] ?? b.benefit_type) },
                   { title: 'Training', icon: '🎓', tab: 'training' as Tab, items: training.slice(0, 3).map(t => t.course_title) },
@@ -487,20 +491,23 @@ export function EmployeeProfile() {
           {activeTab === 'payroll' && (
             <div>
               <h3 style={{ margin: '0 0 1.25rem', fontSize: '1rem', fontWeight: 700 }}>Payroll Profile</h3>
-              {!payrollProfile ? (
+              {!canSeePay ? (
+                <p style={{ color: '#94a3b8' }}>Pay, bank and tax details are visible to HR, Finance, the CEO and auditors only.</p>
+              ) : !payrollProfile ? (
                 <p style={{ color: '#94a3b8' }}>No payroll profile set up for this employee.</p>
               ) : (
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(240px,1fr))', gap: '0.75rem' }}>
                   {[
-                    { label: 'Basic Salary', value: `KES ${Number(payrollProfile.basic_salary ?? 0).toLocaleString('en-KE')}` },
+                    { label: 'Basic Salary', value: payrollProfile.basic_salary != null ? `KES ${Number(payrollProfile.basic_salary).toLocaleString('en-KE', { minimumFractionDigits: 2 })}` : 'Not set' },
                     { label: 'Employment Type', value: payrollProfile.employment_type ?? '—' },
                     { label: 'KRA PIN', value: payrollProfile.kra_pin || 'Not set' },
                     { label: 'NSSF Number', value: payrollProfile.nssf_number || 'Not set' },
                     { label: 'SHA/SHIF Number', value: payrollProfile.sha_number || payrollProfile.nhif_number || 'Not set' },
-                    { label: 'HELB Deduction', value: payrollProfile.helb_monthly_deduction ? `KES ${Number(payrollProfile.helb_monthly_deduction).toLocaleString('en-KE')}` : 'None' },
+                    { label: 'HELB Deduction', value: Number(payrollProfile.helb_monthly_amount) > 0 ? `KES ${Number(payrollProfile.helb_monthly_amount).toLocaleString('en-KE')}` : 'None' },
                     { label: 'Bank', value: payrollProfile.bank_name || '—' },
                     { label: 'Account Number', value: payrollProfile.bank_account_number ? `****${String(payrollProfile.bank_account_number).slice(-4)}` : '—' },
-                    { label: 'Payroll Active', value: payrollProfile.is_payroll_active ? '✅ Yes' : '❌ No' },
+                    { label: 'Tax', value: payrollProfile.tax_employment_category === 'secondary' ? 'Secondary employment' : 'Main employment' },
+                    { label: 'On Payroll', value: payrollProfile.payroll_active ? '✅ Yes' : '❌ No' },
                   ].map(row => (
                     <div key={row.label} style={{ border: '1px solid #e2e8f0', borderRadius: '8px', padding: '0.875rem 1rem', background: '#fafafa' }}>
                       <div style={{ fontSize: '0.72rem', color: '#94a3b8', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: '0.25rem' }}>{row.label}</div>

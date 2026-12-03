@@ -1279,7 +1279,7 @@ export const getTodayOOOStaff = async (): Promise<{ data: OOOStaffEntry[] | null
 
     const { data: requests, error } = await supabase
       .from('ooo_requests')
-      .select('id, user_id, employee_id, absence_type, start_date, end_date, assignment_id')
+      .select('id, user_id, employee_id, absence_type, start_date, end_date, assignment_id, destination')
       .eq('status', 'hr_approved')
       .lte('start_date', today)
       .gte('end_date', today);
@@ -1381,7 +1381,7 @@ export const getEmployeeAttendanceReport = async (
     // Approved OOO requests overlapping the period
     const { data: oooRequests } = await supabase
       .from('ooo_requests')
-      .select('id, absence_type, start_date, end_date, assignment_id')
+      .select('id, absence_type, start_date, end_date, assignment_id, destination')
       .eq('user_id', profileRow.id)
       .eq('status', 'hr_approved')
       .lte('start_date', endDate)
@@ -1427,8 +1427,8 @@ export const getEmployeeAttendanceReport = async (
             row_type: 'ooo',
             ooo_type: ooo.absence_type,
             ooo_title: ooo.assignment_id
-              ? (assignmentMap.get(ooo.assignment_id) || 'OOO Assignment')
-              : 'OOO',
+              ? (assignmentMap.get(ooo.assignment_id) || 'Team event')
+              : (ooo.destination ? `Away plan — ${ooo.destination}` : 'Away plan'),
             employee_id: employeeId,
             employee_name: empName,
           });

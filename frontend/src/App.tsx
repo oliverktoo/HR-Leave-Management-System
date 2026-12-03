@@ -107,7 +107,6 @@ const LeaveBalanceManagement = lazy(() => import('./components/admin/LeaveBalanc
 const StaffAttendance = lazy(() => import('./components/attendance/StaffAttendance').then(m => ({ default: m.StaffAttendance })));
 const AdminAttendance = lazy(() => import('./components/attendance/AdminAttendance').then(m => ({ default: m.AdminAttendance })));
 const AdminAttendanceDashboard = lazy(() => import('./components/attendance/AdminAttendanceDashboard').then(m => ({ default: m.AdminAttendanceDashboard })));
-const MissedCheckoutReport = lazy(() => import('./components/attendance/MissedCheckoutReport'));
 const AttendanceReview = lazy(() => import('./components/attendance/AttendanceReview'));
 const AttendanceReports = lazy(() => import('./components/attendance/AttendanceReports').then(m => ({ default: m.AttendanceReports })));
 const GeofenceSettings = lazy(() => import('./components/admin/GeofenceSettings').then(m => ({ default: m.GeofenceSettings })));
@@ -119,9 +118,6 @@ const AwayApprovals = lazy(() => import('./components/attendance/AwayApprovals')
 const TeamEvents = lazy(() => import('./components/attendance/TeamEvents').then(m => ({ default: m.TeamEvents })));
 const PerDiem = lazy(() => import('./components/attendance/PerDiem').then(m => ({ default: m.PerDiem })));
 const WhosWhere = lazy(() => import('./components/attendance/WhosWhere').then(m => ({ default: m.WhosWhere })));
-const FieldAssignmentManager = lazy(() => import('./components/attendance/FieldAssignmentManager').then(m => ({ default: m.FieldAssignmentManager })));
-const FieldClockIn = lazy(() => import('./components/attendance/FieldClockIn').then(m => ({ default: m.FieldClockIn })));
-const FieldSupervisorView = lazy(() => import('./components/attendance/FieldSupervisorView').then(m => ({ default: m.FieldSupervisorView })));
 const FaceRegistration = lazy(() => import('./components/attendance/FaceRegistration').then(m => ({ default: m.FaceRegistration })));
 const SelfieVerificationPage = lazy(() => import('./components/attendance/SelfieVerificationPage').then(m => ({ default: m.SelfieVerificationPage })));
 
@@ -501,14 +497,8 @@ function App() {
               </ProtectedRoute>
             }
           />
-          <Route
-            path="/attendance/missed-checkouts"
-            element={
-              <ProtectedRoute allowedRoles={['hr_admin', 'super_admin', 'ceo', 'auditor']}>
-                <MissedCheckoutReport />
-              </ProtectedRoute>
-            }
-          />
+          {/* Missed sign-outs are handled on Attendance Review (087/097) */}
+          <Route path="/attendance/missed-checkouts" element={<Navigate to="/attendance/review" replace />} />
           <Route
             path="/attendance/review"
             element={
@@ -541,30 +531,12 @@ function App() {
               </ProtectedRoute>
             }
           />
-          <Route
-            path="/attendance/field/assignments"
-            element={
-              <ProtectedRoute allowedRoles={['hod', 'hr_admin', 'super_admin', 'ceo', 'auditor']}>
-                <FieldAssignmentManager />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/attendance/field/clock-in"
-            element={
-              <ProtectedRoute>
-                <FieldClockIn />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/attendance/field/supervisor"
-            element={
-              <ProtectedRoute allowedRoles={['hod', 'hr_admin', 'super_admin', 'ceo', 'auditor']}>
-                <FieldSupervisorView />
-              </ProtectedRoute>
-            }
-          />
+          {/* Old field system, replaced by Field sign-in, away plans and Who's Where */}
+          <Route path="/attendance/field/assignments" element={<Navigate to="/attendance/whos-where" replace />} />
+          {/* Sign in as Field on the normal Sign In page */}
+          <Route path="/attendance/field/clock-in" element={<Navigate to="/attendance" replace />} />
+          {/* Who's Where shows field sign-ins with map links */}
+          <Route path="/attendance/field/supervisor" element={<Navigate to="/attendance/whos-where" replace />} />
 
           <Route
             path="/attendance/face-registration"
