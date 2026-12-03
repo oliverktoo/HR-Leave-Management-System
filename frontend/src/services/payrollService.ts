@@ -1266,44 +1266,11 @@ export async function advancePayrollRunStatus(
   action: ApprovalAction,
   comments?: string
 ): Promise<PayrollRun> {
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) throw new Error('Not authenticated');
-
-  const now = new Date().toISOString();
-
-  const statusMap: Record<ApprovalAction, string> = {
-    submit:           'pending_hr',
-    approve_hr:       'pending_finance',
-    reject_hr:        'rejected',
-    approve_finance:  'pending_ceo',
-    reject_finance:   'rejected',
-    approve_ceo:      'approved',
-    reject_ceo:       'rejected',
-    mark_paid:        'paid',
-  };
-
-  const updates: Record<string, unknown> = { status: statusMap[action] };
-
-  if (action === 'approve_hr' || action === 'reject_hr') {
-    updates.hr_reviewer_id = user.id;
-    updates.hr_approved_at = now;
-    updates.hr_comments = comments ?? null;
-  } else if (action === 'approve_finance' || action === 'reject_finance') {
-    updates.finance_reviewer_id = user.id;
-    updates.finance_approved_at = now;
-    updates.finance_comments = comments ?? null;
-  } else if (action === 'approve_ceo' || action === 'reject_ceo') {
-    updates.ceo_reviewer_id = user.id;
-    updates.ceo_approved_at = now;
-    updates.ceo_comments = comments ?? null;
-  }
-
-  const { data, error } = await supabase
-    .from('payroll_runs')
-    .update(updates)
-    .eq('id', runId)
-    .select()
-    .single();
+  // The server checks the role and that this is the run's next step, records
+  // it in the payroll audit log and notifies whoever is next (migration 102).
+  const { data, error } = await supabase.rpc('payroll_run_action', {
+    p_run_id: runId, p_action: action, p_comments: comments ?? null,
+  });
   if (error) throw error;
   return data as PayrollRun;
 }
