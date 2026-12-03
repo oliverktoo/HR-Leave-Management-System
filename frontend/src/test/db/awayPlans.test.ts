@@ -58,7 +58,7 @@ beforeAll(async () => {
     'setup_attendance_system.sql', '037_attendance_rota.sql']);
   await db.exec(STUBS);
   for (const m of ['087_attendance_server_authority.sql', '088_attendance_sessions.sql',
-                   '089_attendance_review_hr_fallback.sql', '090_away_plans.sql', '091_per_diem_by_hr.sql']) await db.exec(migration(m));
+                   '089_attendance_review_hr_fallback.sql', '090_away_plans.sql', '091_per_diem_by_hr.sql', '101_per_diem_payment_record.sql']) await db.exec(migration(m));
   const dept = async (name: string) => (await db.query<{ id: string }>(`INSERT INTO departments (name) VALUES ($1) RETURNING id`, [name])).rows[0].id;
   comms = await dept('Communications');
   const other = await dept('Competitions');
@@ -321,5 +321,29 @@ describe('HR sets per diem from the rates list', () => {
     expect((await decide(hr, p.id, true)).status).toBe('awaiting_finance');
     const cleared = await setPD(hr, p.id, null, 0);
     expect([cleared.status, cleared.per_diem_status]).toEqual(['hr_approved', 'none']);
+  });
+});
+
+describe('recording per diem paid separately (101)', () => {
+  test('Finance records the voucher; the employee is told; payroll-paid per diem is refused', async () => {
+    const p = await submit(emp2, { type: 'official_travel', start: plusDays(160), end: plusDays(161), dest: 'Nyeri' });
+    await setPD(hr, p.id, null, 2, 4000);
+    await decide(hod, p.id, true); await decide(hr, p.id, true);
+    await decide(finance, p.id, true, null, { viaPayroll: false });
+    const pay = (uid: string, method = 'mpesa', ref = 'sk12abc', on: string = today()) =>
+      asUser(db, uid, (tx) => tx.query<Row>(`SELECT * FROM away_per_diem_mark_paid($1, $2, $3, $4, 'Paid at Kasarani')`,
+        [p.id, method, ref, on])).then(r => r.rows[0]);
+    await expect(pay(hr)).rejects.toThrow(/Only Finance/);
+    await expect(pay(finance, 'mpesa', ' ')).rejects.toThrow(/reference/);
+    await expect(pay(finance, 'mpesa', 'SK12ABC', plusDays(3))).rejects.toThrow(/not in the future/);
+    const done = await pay(finance);
+    expect([done.per_diem_paid_method, done.per_diem_paid_ref, done.per_diem_paid_by]).toEqual(['mpesa', 'SK12ABC', finance]);
+    expect((await notes(emp2, 'Per diem paid'))[0].message).toMatch(/KES 8,000\.00 .*mpesa .*reference SK12ABC/);
+
+    const viaPayroll = await submit(emp3, { type: 'official_travel', start: plusDays(170), end: plusDays(170), dest: 'Thika' });
+    await setPD(hr, viaPayroll.id, null, 1, 3000);
+    await decide(hod, viaPayroll.id, true); await decide(hr, viaPayroll.id, true); await decide(finance, viaPayroll.id, true);
+    await expect(asUser(db, finance, (tx) => tx.query(`SELECT away_per_diem_mark_paid($1, 'cash', 'V-001', current_date)`, [viaPayroll.id])))
+      .rejects.toThrow(/paid through payroll/);
   });
 });

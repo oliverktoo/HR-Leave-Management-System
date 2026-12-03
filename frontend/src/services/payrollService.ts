@@ -1,6 +1,7 @@
 // Payroll Service — Kenya-law-compliant computation engine + CRUD for runs/lines
 
 import { supabase } from '../lib/supabaseClient';
+import { printShell, letterhead, openPrintWindow, esc } from './printDoc';
 import { computeArrearsTax, monthsBetween, spreadArrears, type ArrearsEntry, type ArrearsResult, type Month, type TaxBasis } from './arrears';
 import { splitGratuity, terminalTax, type TerminalTax } from './finalDues';
 import { money, sumMoney } from './money';
@@ -1735,46 +1736,25 @@ export function generatePayslipHtml(line: PayrollLine, run: PayslipPeriod): stri
     ),
   ].join('');
 
-  return `<!DOCTYPE html>
-<html><head><meta charset="utf-8">
-<title>Payslip — ${empName} — ${period}</title>
-<style>
-  * { box-sizing: border-box; margin: 0; padding: 0; }
-  body { font-family: Arial, sans-serif; font-size: 12px; color: #1f2937; background: #fff; padding: 24px; }
-  .header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 20px; padding-bottom: 16px; border-bottom: 2px solid #4f46e5; }
-  .org { font-size: 18px; font-weight: 700; color: #4f46e5; }
-  .org-sub { font-size: 11px; color: #6b7280; margin-top: 2px; }
-  .payslip-title { text-align: right; }
-  .payslip-title h2 { font-size: 14px; font-weight: 700; color: #1f2937; }
-  .payslip-title p { font-size: 11px; color: #6b7280; }
-  .employee-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 24px; margin-bottom: 20px; padding: 12px; background: #f8fafc; border-radius: 6px; }
-  .employee-grid .label { color: #6b7280; font-size: 11px; }
+  const css = `
+  .employee-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 24px; margin-bottom: 14px; padding: 10px 12px; background: #f8fafc; border: 1px solid #e5e7eb; border-radius: 6px; }
+  .employee-grid .label { color: #6b7280; font-size: 10.5px; }
   .employee-grid .value { font-weight: 600; }
-  .columns { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-  table { width: 100%; border-collapse: collapse; margin-bottom: 10px; }
-  thead th { background: #f1f5f9; padding: 6px 8px; text-align: left; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; }
+  .columns { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  table { width: 100%; border-collapse: collapse; margin-bottom: 8px; }
+  thead th { background: #111827; color: #fff; padding: 5px 8px; text-align: left; font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; }
   thead th.num { text-align: right; }
-  td { padding: 5px 8px; border-bottom: 1px solid #f1f5f9; }
+  td { padding: 4px 8px; border-bottom: 1px solid #eef0f3; }
   td.num { text-align: right; font-variant-numeric: tabular-nums; }
-  .total-row td { font-weight: 700; border-top: 2px solid #e5e7eb; border-bottom: none; }
-  .net-box { margin-top: 16px; padding: 14px; background: #4f46e5; color: #fff; border-radius: 8px; display: flex; justify-content: space-between; align-items: center; }
+  .total-row td { font-weight: 700; border-top: 2px solid #d1d5db; border-bottom: none; }
+  .net-box { margin-top: 12px; padding: 12px 14px; background: #15803d; color: #fff; border-radius: 8px; display: flex; justify-content: space-between; align-items: center; }
   .net-box .label { font-size: 13px; font-weight: 600; }
-  .net-box .amount { font-size: 22px; font-weight: 700; }
-  .footer { margin-top: 24px; padding-top: 12px; border-top: 1px solid #e5e7eb; font-size: 10px; color: #9ca3af; text-align: center; }
-  @media print { body { padding: 0; } }
-</style>
-</head><body>
-<div class="header">
-  <div>
-    <div class="org">Football Kenya Federation</div>
-    <div class="org-sub">FKF HQ, Kasarani, Nairobi</div>
-  </div>
-  <div class="payslip-title">
-    <h2>PAYSLIP</h2>
-    <p>${period}</p>
-    <p style="margin-top:2px;font-size:10px;color:#9ca3af">Confidential</p>
-  </div>
-</div>
+  .net-box .amount { font-size: 21px; font-weight: 700; }
+  .footer { margin-top: 16px; padding-top: 10px; border-top: 1px solid #e5e7eb; font-size: 9.5px; color: #6b7280; text-align: center; line-height: 1.5; }
+  @media print { .net-box, thead th { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
+`;
+  const body = `
+${letterhead('PAYSLIP', [esc(period), '<span style="color:#dc2626;font-weight:700">CONFIDENTIAL</span>'])}
 
 <div class="employee-grid">
   <div><div class="label">Employee Name</div><div class="value">${empName}</div></div>
@@ -1812,7 +1792,7 @@ export function generatePayslipHtml(line: PayrollLine, run: PayslipPeriod): stri
       </tbody>
     </table>
 
-    <table style="margin-top:12px;font-size:11px;">
+    <table style="margin-top:10px;font-size:11px;">
       <thead><tr><th colspan="2">Employer Contributions (not deducted)</th></tr></thead>
       <tbody>
         <tr><td>NSSF Employer</td><td class="num">${kes(line.nssf_employer)}</td></tr>
@@ -1824,7 +1804,7 @@ export function generatePayslipHtml(line: PayrollLine, run: PayslipPeriod): stri
 
 ${taxComputationHtml(line, kes)}
 
-<div class="net-box">
+<div class="net-box keep">
   <span class="label">NET PAY — ${period}</span>
   <span class="amount">${kes(line.net_pay)}</span>
 </div>
@@ -1833,17 +1813,13 @@ ${taxComputationHtml(line, kes)}
   This payslip is computer-generated and does not require a signature. &nbsp;|&nbsp;
   FKF/HR/POL/2026/004 &nbsp;|&nbsp; Records retained for 7 years per Employment Act 2007.
   <br>For queries contact: payroll@footballkenya.org
-</div>
-</body></html>`;
+</div>`;
+
+  return printShell({ title: `Payslip — ${empName} — ${period}`, body, css, kind: 'payslip', defaultSize: 'A4' });
 }
 
 export function openPayslip(line: PayrollLine, run: PayslipPeriod): void {
-  const html = generatePayslipHtml(line, run);
-  const w = window.open('', '_blank');
-  if (w) {
-    w.document.write(html);
-    w.document.close();
-  }
+  openPrintWindow(generatePayslipHtml(line, run));
 }
 
 // ─── Per-line variable pay save (SOP Day 24: Payroll Officer input) ──────────

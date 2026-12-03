@@ -211,6 +211,7 @@ export const AdminSidebar = ({ isOpen = false, onClose: _onClose, onNavigate }: 
           { path: '/payroll/remittances',    icon: '🏦', label: 'Remittances' },
           { path: '/payroll/consultants',    icon: '🤝', label: 'Consultants' },
           { path: '/attendance/per-diem',    icon: '💳', label: 'Per Diem' },
+          { path: '/payroll/per-diem-register', icon: '🧾', label: 'Per Diem Register' },
           { path: '/admin/benefits',         icon: '🏥', label: 'Benefits' },
           { path: '/payroll/salary-changes', icon: '📝', label: 'Salary Change Log' },
           { path: '/payroll/ghost-check',    icon: '👻', label: 'Ghost Worker Check' },
@@ -278,6 +279,7 @@ export const AdminSidebar = ({ isOpen = false, onClose: _onClose, onNavigate }: 
           { path: '/payroll/exports',        icon: '📤', label: 'KRA & Exports' },
           { path: '/payroll/remittances',    icon: '🏦', label: 'Remittances' },
           { path: '/payroll/consultants',    icon: '🤝', label: 'Consultants' },
+          { path: '/payroll/per-diem-register', icon: '🧾', label: 'Per Diem Register' },
           { path: '/payroll/salary-changes', icon: '📝', label: 'Salary Change Log' },
           { path: '/payroll/analytics',      icon: '📈', label: 'Payroll Analytics' },
         ]},
@@ -317,6 +319,7 @@ export const AdminSidebar = ({ isOpen = false, onClose: _onClose, onNavigate }: 
           { path: '/payroll/dashboard',      icon: '📊', label: 'Payroll Runs' },
           { path: '/payroll/analytics',      icon: '📈', label: 'Payroll Analytics' },
           { path: '/payroll/salary-changes', icon: '📝', label: 'Salary Change Log' },
+          { path: '/payroll/per-diem-register', icon: '🧾', label: 'Per Diem Register' },
         ]},
         { id: 'fleet', icon: '🚗', label: 'Fleet', items: [
           { path: '/fleet/dashboard', icon: '📊', label: 'Fleet Dashboard' },
@@ -385,6 +388,7 @@ export const AdminSidebar = ({ isOpen = false, onClose: _onClose, onNavigate }: 
           { path: '/payroll/dashboard', icon: '📊', label: 'Payroll Runs' },
           { path: '/payroll/employees', icon: '🧾', label: 'Pay & Tax Details' },
           { path: '/payroll/exports',   icon: '📤', label: 'KRA & Exports' },
+          { path: '/payroll/per-diem-register', icon: '🧾', label: 'Per Diem Register' },
           { path: '/admin/benefits',    icon: '🏥', label: 'Benefits' },
         ]},
         { id: 'performance', icon: '🌟', label: 'Performance', items: [

@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AdminSidebar } from '../admin/AdminSidebar';
+import { openAwayPlanForm } from '../../services/awayPlanDocs';
 import NotificationBell from '../notifications/NotificationBell';
 import { errorMessage } from '../../utils/errorMessage';
 import {
@@ -138,6 +139,7 @@ export function AwayApprovals() {
                       </td>
                       <td>
                         <div style={{ display: 'flex', gap: '0.35rem' }}>
+                          <button className="btn btn-sm btn-outline" title="Print the authorisation form" onClick={() => openAwayPlanForm(r.id)}>🖨</button>
                           <button className="btn btn-sm btn-primary" disabled={busy === r.id} onClick={() => decide(r, true)}>Approve</button>
                           <button className="btn btn-sm btn-outline" style={{ color: '#dc2626', borderColor: '#fecaca' }}
                             disabled={busy === r.id} onClick={() => decide(r, false)}>Decline</button>

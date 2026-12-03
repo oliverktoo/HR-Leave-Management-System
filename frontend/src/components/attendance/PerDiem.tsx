@@ -4,6 +4,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { AdminSidebar } from '../admin/AdminSidebar';
+import { openAwayPlanForm } from '../../services/awayPlanDocs';
 import { errorMessage } from '../../utils/errorMessage';
 import {
   getPlansForPerDiem, setPerDiem, getPerDiemRates, savePerDiemRate,
@@ -152,6 +153,7 @@ export function PerDiem() {
                         <td>
                           <div style={{ display: 'flex', gap: '0.35rem' }}>
                             <button className="btn btn-sm btn-primary" disabled={busy === p.id || amount <= 0} onClick={() => save(p)}>Save</button>
+                            <button className="btn btn-sm btn-outline" title="Print the authorisation form" onClick={() => openAwayPlanForm(p.id)}>🖨</button>
                             {p.per_diem_status !== 'none' && (
                               <button className="btn btn-sm btn-outline" disabled={busy === p.id} onClick={() => save(p, true)}>Remove</button>
                             )}

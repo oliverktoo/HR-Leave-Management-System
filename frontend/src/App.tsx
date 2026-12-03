@@ -117,6 +117,7 @@ const MyAwayPlans = lazy(() => import('./components/attendance/MyAwayPlans').the
 const AwayApprovals = lazy(() => import('./components/attendance/AwayApprovals').then(m => ({ default: m.AwayApprovals })));
 const TeamEvents = lazy(() => import('./components/attendance/TeamEvents').then(m => ({ default: m.TeamEvents })));
 const PerDiem = lazy(() => import('./components/attendance/PerDiem').then(m => ({ default: m.PerDiem })));
+const PerDiemRegister = lazy(() => import('./components/payroll/PerDiemRegister').then(m => ({ default: m.PerDiemRegister })));
 const WhosWhere = lazy(() => import('./components/attendance/WhosWhere').then(m => ({ default: m.WhosWhere })));
 const FaceRegistration = lazy(() => import('./components/attendance/FaceRegistration').then(m => ({ default: m.FaceRegistration })));
 const SelfieVerificationPage = lazy(() => import('./components/attendance/SelfieVerificationPage').then(m => ({ default: m.SelfieVerificationPage })));
@@ -520,6 +521,14 @@ function App() {
             element={
               <ProtectedRoute allowedRoles={['hod', 'hr_admin', 'super_admin', 'ceo', 'auditor']}>
                 <WhosWhere />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/payroll/per-diem-register"
+            element={
+              <ProtectedRoute allowedRoles={['hr_admin', 'super_admin', 'finance', 'ceo', 'auditor']}>
+                <PerDiemRegister />
               </ProtectedRoute>
             }
           />

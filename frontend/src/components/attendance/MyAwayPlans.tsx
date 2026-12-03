@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AdminSidebar } from '../admin/AdminSidebar';
+import { openAwayPlanForm } from '../../services/awayPlanDocs';
 import { errorMessage } from '../../utils/errorMessage';
 import {
   getMyAwayPlans, cancelAwayPlan, awayTypeLabel, dateRange, kes,
@@ -98,9 +99,11 @@ export function MyAwayPlans() {
                       </td>
                       <td><span style={{ background: s.bg, color: s.color, borderRadius: 4, padding: '2px 8px', fontSize: '0.78rem', fontWeight: 600, whiteSpace: 'nowrap' }}>{s.label}</span></td>
                       <td><Steps p={p} /></td>
-                      <td>{canCancel(p) && (
+                      <td><div style={{ display: 'flex', gap: '0.35rem' }}>
+                        <button className="btn btn-sm btn-outline" title="Print the authorisation form" onClick={() => openAwayPlanForm(p.id)}>🖨</button>
+                        {canCancel(p) && (
                         <button className="btn btn-sm btn-outline" disabled={busy === p.id} onClick={() => cancel(p)}>Cancel</button>
-                      )}</td>
+                        )}</div></td>
                     </tr>
                   );
                 })}
