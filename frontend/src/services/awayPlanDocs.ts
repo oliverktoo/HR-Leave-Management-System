@@ -305,7 +305,7 @@ ${letterhead('PER DIEM REGISTER', [`${d(from)} – ${d(to)}`, `${rows.length} pl
     <td>${esc(r.employee_name)}<div class="sub">${esc(r.employee_no)}${r.department ? ' · ' + esc(r.department) : ''}</div></td>
     <td>${esc(r.per_diem_activity ?? awayTypeLabel(r.absence_type))}<div class="sub">${esc(r.destination)}${r.abroad ? ' (abroad)' : ''}</div></td>
     <td>${d(r.start_date)}${r.end_date !== r.start_date ? ` – ${d(r.end_date)}` : ''}</td>
-    <td class="num">${r.per_diem_days} × ${Number(r.per_diem_rate).toLocaleString('en-KE')}</td>
+    <td class="num">${r.per_diem_days} × ${Number(r.per_diem_rate).toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
     <td class="num">${kes(r.amount)}</td>
     <td>${esc(PER_DIEM_STATUS[r.per_diem_status]?.label || r.per_diem_status)}</td>
     <td>${esc(r.finance_by_name ?? '—')}<div class="sub">${d(r.finance_decision_at)}</div></td>

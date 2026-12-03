@@ -10,6 +10,7 @@ import {
 } from '../../services/payrollService';
 import { money } from '../../services/money';
 import { AdminSidebar } from '../admin/AdminSidebar';
+import { downloadCsvAsExcel } from '../../services/excelExport';
 import NotificationBell from '../notifications/NotificationBell';
 import {
   getAnnualSummaries,
@@ -286,28 +287,37 @@ export function PayrollKRAExports() {
     openAndSaveP9AsPdf(html);
   }
 
-  function handleDownloadP10() {
+  // fmt 'xlsx' = the same content as an Excel file, amounts to the cent
+  function handleDownloadP10(fmt: 'csv' | 'xlsx' = 'csv') {
     if (!summaries.length) return;
     const csv = generateP10CSV(summaries, summaryYear!, orgName, empKRAPin);
-    downloadCSV(csv, `P10_${orgName.replace(/\s+/g, '_')}_${summaryYear}.csv`);
+    const name = `P10_${orgName.replace(/\s+/g, '_')}_${summaryYear}.csv`;
+    if (fmt === 'xlsx') downloadCsvAsExcel(csv, name, 'P10');
+    else downloadCSV(csv, name);
   }
 
-  function handleITaxCSV() {
+  function handleITaxCSV(fmt: 'csv' | 'xlsx' = 'csv') {
     if (!selectedRun || !runLines.length) return;
     const csv = generateITaxMonthlyCSV(runLines, selectedRun, empKRAPin);
-    downloadCSV(csv, `iTax_PAYE_${selectedRun.pay_period_year}_${String(selectedRun.pay_period_month).padStart(2,'0')}.csv`);
+    const name = `iTax_PAYE_${selectedRun.pay_period_year}_${String(selectedRun.pay_period_month).padStart(2,'0')}.csv`;
+    if (fmt === 'xlsx') downloadCsvAsExcel(csv, name, 'PAYE');
+    else downloadCSV(csv, name);
   }
 
-  function handleNSSFCSV() {
+  function handleNSSFCSV(fmt: 'csv' | 'xlsx' = 'csv') {
     if (!selectedRun || !runLines.length) return;
     const csv = generateNSSFCSV(runLines, selectedRun);
-    downloadCSV(csv, `NSSF_${selectedRun.pay_period_year}_${String(selectedRun.pay_period_month).padStart(2,'0')}.csv`);
+    const name = `NSSF_${selectedRun.pay_period_year}_${String(selectedRun.pay_period_month).padStart(2,'0')}.csv`;
+    if (fmt === 'xlsx') downloadCsvAsExcel(csv, name, 'NSSF');
+    else downloadCSV(csv, name);
   }
 
-  function handleBankCSV() {
+  function handleBankCSV(fmt: 'csv' | 'xlsx' = 'csv') {
     if (!selectedRun || !runLines.length) return;
     const csv = generateBankPaymentCSV(runLines, selectedRun);
-    downloadCSV(csv, `BankPayment_${selectedRun.pay_period_year}_${String(selectedRun.pay_period_month).padStart(2,'0')}.csv`);
+    const name = `BankPayment_${selectedRun.pay_period_year}_${String(selectedRun.pay_period_month).padStart(2,'0')}.csv`;
+    if (fmt === 'xlsx') downloadCsvAsExcel(csv, name, 'Bank payments');
+    else downloadCSV(csv, name);
   }
 
   async function handleSaveOrgSettings() {
@@ -476,9 +486,10 @@ export function PayrollKRAExports() {
                 {loading ? 'Loading…' : 'Load Annual Data'}
               </button>
               {summaryReady && tab === 'p10' && (
-                <button className="btn btn-outline" onClick={handleDownloadP10}>
-                  ↓ Download P10 CSV
-                </button>
+                <>
+                <button className="btn btn-outline" onClick={() => handleDownloadP10('csv')}>↓ Download P10 CSV</button>
+                <button className="btn btn-outline" onClick={() => handleDownloadP10('xlsx')}>Excel</button>
+                </>
               )}
               {summaryReady && tab === 'p9' && summaries.length > 0 && (
                 <button className="btn btn-outline" onClick={handleDownloadP9All}>
@@ -516,19 +527,22 @@ export function PayrollKRAExports() {
               {loadedRunId === selectedRunId && runLines.length > 0 && (
                 <>
                   {tab === 'itax' && (
-                    <button className="btn btn-outline" onClick={handleITaxCSV}>
-                      ↓ Download iTax CSV
-                    </button>
+                    <>
+                    <button className="btn btn-outline" onClick={() => handleITaxCSV('csv')}>↓ Download iTax CSV</button>
+                    <button className="btn btn-outline" onClick={() => handleITaxCSV('xlsx')}>Excel</button>
+                    </>
                   )}
                   {tab === 'nssf' && (
-                    <button className="btn btn-outline" onClick={handleNSSFCSV}>
-                      ↓ Download NSSF CSV
-                    </button>
+                    <>
+                    <button className="btn btn-outline" onClick={() => handleNSSFCSV('csv')}>↓ Download NSSF CSV</button>
+                    <button className="btn btn-outline" onClick={() => handleNSSFCSV('xlsx')}>Excel</button>
+                    </>
                   )}
                   {tab === 'bank' && (
-                    <button className="btn btn-outline" onClick={handleBankCSV}>
-                      ↓ Download Bank Payment CSV
-                    </button>
+                    <>
+                    <button className="btn btn-outline" onClick={() => handleBankCSV('csv')}>↓ Download Bank Payment CSV</button>
+                    <button className="btn btn-outline" onClick={() => handleBankCSV('xlsx')}>Excel</button>
+                    </>
                   )}
                 </>
               )}

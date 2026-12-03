@@ -3,6 +3,7 @@
 import { errorMessage } from '../../utils/errorMessage';
 import { useCallback, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { AdminSidebar } from '../admin/AdminSidebar';
+import { downloadCsvAsExcel } from '../../services/excelExport';
 import NotificationBell from '../notifications/NotificationBell';
 import { useAuth } from '../../hooks/useAuth';
 import { downloadCSV, formatKES, monthName } from '../../services/payrollService';
@@ -151,9 +152,17 @@ export function ConsultantPayments() {
                 onClick={() => downloadCSV(consultantBankCsv(payments, period), `FKF_Consultants_${fileLabel}_bank.csv`)}>
                 ⬇ Bank file
               </button>
+              <button className="btn btn-outline" disabled={!payments.some(p => p.status === 'approved')}
+                onClick={() => downloadCsvAsExcel(consultantBankCsv(payments, period), `FKF_Consultants_${fileLabel}_bank.xlsx`, 'Bank payments')}>
+                Excel
+              </button>
               <button className="btn btn-outline" disabled={!payments.some(p => p.status === 'paid')}
                 onClick={() => downloadCSV(whtScheduleCsv(payments), `FKF_WHT_${fileLabel}.csv`)}>
                 ⬇ WHT schedule
+              </button>
+              <button className="btn btn-outline" disabled={!payments.some(p => p.status === 'paid')}
+                onClick={() => downloadCsvAsExcel(whtScheduleCsv(payments), `FKF_WHT_${fileLabel}.xlsx`, 'WHT')}>
+                Excel
               </button>
             </div>
 

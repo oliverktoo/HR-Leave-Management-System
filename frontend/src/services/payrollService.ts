@@ -1074,8 +1074,15 @@ export async function computeAndSaveRun(runId: string): Promise<{
   const planPerDiem = new Map(((perDiemRows as Array<{ user_id: string; days: number; amount: number }>) || [])
     .map(r => [r.user_id, { per_diem_days: Number(r.days) || 0, per_diem_amount: Number(r.amount) || 0 }]));
 
+  // Approved overtime (migration 103), priced on the server, replaces any typed in by hand
+  const { data: otRows, error: otErr } = await supabase.rpc('claim_payroll_overtime', { p_run_id: runId });
+  if (otErr && otErr.code !== 'PGRST202') throw otErr;   // PGRST202: 103 not run yet
+  const approvedOvertime = new Map(((otRows as Array<{ user_id: string; hours: number; amount: number }>) || [])
+    .map(r => [r.user_id, { overtime_hours: Number(r.hours) || 0, overtime_amount: Number(r.amount) || 0 }]));
+
   const computed = employees.map(emp => {
-    const varPay = { ...(existingVarPayMap[emp.id as string] ?? {}), ...(planPerDiem.get(emp.id as string) ?? {}) };
+    const varPay = { ...(existingVarPayMap[emp.id as string] ?? {}), ...(planPerDiem.get(emp.id as string) ?? {}),
+                     ...(approvedOvertime.get(emp.id as string) ?? {}) };
     return computePayrollLine(
       toPayrollProfile(emp),
       settings,

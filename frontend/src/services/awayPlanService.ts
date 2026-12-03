@@ -85,7 +85,7 @@ export const STEP_LABEL: Record<PlanToDecide['my_step'], string> = {
   finance: 'Finance',
 };
 
-export const kes = (n: number) => 'KES ' + Number(n || 0).toLocaleString('en-KE', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+export const kes = (n: number) => 'KES ' + Number(n || 0).toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 export const dayLabel = (d: string) => new Date(d + 'T12:00:00').toLocaleDateString('en-KE', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
 export const dateRange = (a: string, b: string) => a === b ? dayLabel(a) : `${dayLabel(a)} – ${dayLabel(b)}`;
 

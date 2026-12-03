@@ -1,4 +1,4 @@
--- READ-ONLY: which of migrations 080–102 are live on this database. Changes nothing.
+-- READ-ONLY: which of migrations 080–103 are live on this database. Changes nothing.
 -- Each row tests one thing that migration creates. Run the missing ones IN ORDER.
 SELECT m.migration, CASE WHEN m.live THEN 'yes' ELSE '— NOT RUN' END AS live, m.what
 FROM (VALUES
@@ -26,6 +26,7 @@ FROM (VALUES
   ('099', to_regprocedure('public.payroll_return_to_draft(uuid,text)') IS NOT NULL, 'payroll back to draft'),
   ('100', EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'audit_logs' AND column_name = 'actor_id'), 'audit records who made each change'),
   ('101', EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'ooo_requests' AND column_name = 'per_diem_paid_ref'), 'per diem payment record'),
-  ('102', to_regprocedure('public.payroll_run_action(uuid,text,text)') IS NOT NULL, 'payroll approvals (Finance / CEO)')
+  ('102', to_regprocedure('public.payroll_run_action(uuid,text,text)') IS NOT NULL, 'payroll approvals (Finance / CEO)'),
+  ('103', to_regprocedure('public.claim_payroll_overtime(uuid)') IS NOT NULL, 'overtime into payroll')
 ) AS m(migration, live, what)
 ORDER BY m.migration;

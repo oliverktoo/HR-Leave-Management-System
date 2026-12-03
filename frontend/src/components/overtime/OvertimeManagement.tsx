@@ -138,9 +138,9 @@ function Badge({ status }: { status: string }) {
 // ─── Main Component ───────────────────────────────────────────────────────────
 export function OvertimeManagement() {
   const { profile } = useAuth();
-  const isAdmin = ['super_admin', 'hr_admin', 'ceo'].includes(profile?.role ?? '');
   const isHod = profile?.role === 'hod';
-  const canApprove = isAdmin || isHod;
+  const isHrApprover = ['super_admin', 'hr_admin'].includes(profile?.role ?? '');   // the CEO can view, HR decides
+  const canApprove = isHrApprover || isHod;
 
   const [requests, setRequests] = useState<OvertimeRequest[]>([]);
   const [loading, setLoading] = useState(true);
@@ -220,22 +220,10 @@ export function OvertimeManagement() {
   const handleApproval = async (action: 'approve' | 'reject') => {
     if (!selectedReq) return;
     setError('');
-    const isHR = isAdmin;
-    const updates: Record<string, any> = {};
-
-    if (isHR) {
-      updates.hr_status = action === 'approve' ? 'approved' : 'rejected';
-      updates.hr_comment = approvalComment || null;
-      updates.hr_approved_by = (await supabase.auth.getUser()).data.user?.id;
-      updates.hr_approved_at = new Date().toISOString();
-    } else if (isHod) {
-      updates.hod_status = action === 'approve' ? 'approved' : 'rejected';
-      updates.hod_comment = approvalComment || null;
-      updates.hod_approved_by = (await supabase.auth.getUser()).data.user?.id;
-      updates.hod_approved_at = new Date().toISOString();
-    }
-
-    const { error: err } = await supabase.from('overtime_requests').update(updates).eq('id', selectedReq.id);
+    // The server decides whose step it is (HOD, then HR) and never lets anyone approve their own (migration 103)
+    const { error: err } = await supabase.rpc('overtime_decide', {
+      p_id: selectedReq.id, p_approve: action === 'approve', p_comment: approvalComment || null,
+    });
     if (err) return setError(err.message);
     setSuccess(`Request ${action === 'approve' ? 'approved' : 'rejected'} successfully`);
     setShowApprovalModal(false);
@@ -382,10 +370,10 @@ export function OvertimeManagement() {
                 </thead>
                 <tbody>
                   {filtered.map((req, i) => {
-                    const needsReview =
+                    const needsReview = req.user_id !== profile?.id && req.status !== 'cancelled' && (   // never your own
                       (isHod && req.hod_status === 'pending') ||
-                      (isAdmin && req.hod_status === 'approved' && req.hr_status === 'pending') ||
-                      (isAdmin && req.status === 'pending');
+                      (isHrApprover && req.hod_status === 'approved' && req.hr_status === 'pending') ||
+                      (isHrApprover && req.status === 'pending'));
                     return (
                       <tr key={req.id} style={{ borderBottom: '1px solid var(--gray-100)', background: i % 2 === 0 ? '#fff' : 'var(--gray-50)' }}>
                         {canApprove && (

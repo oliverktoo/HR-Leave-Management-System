@@ -28,6 +28,7 @@ import {
   type RunExclusion,
 } from '../../services/payrollService';
 import { RemoveLineModal } from './RemoveLineModal';
+import { downloadCsvAsExcel } from '../../services/excelExport';
 import { AttendanceModal } from './AttendanceModal';
 import { FloatingScrollX } from '../FloatingScrollX';
 import { useAuth } from '../../hooks/useAuth';
@@ -422,17 +423,21 @@ export function PayrollRunDetail() {
     finally { setActionLoading(false); }
   }
 
-  function handleDownloadRun() {
+  function handleDownloadRun(fmt: 'csv' | 'xlsx' = 'csv') {
     if (!run) return;
     const stamp = `${run.pay_period_year}_${String(run.pay_period_month).padStart(2, '0')}`;
     const tag = run.status === 'draft' ? '_DRAFT' : `_${run.status}`;
-    downloadCSV(payrollRunCsv(lines, run), `FKF_Payroll_${stamp}${tag}.csv`);
+    const csv = payrollRunCsv(lines, run), name = `FKF_Payroll_${stamp}${tag}.csv`;
+    if (fmt === 'xlsx') downloadCsvAsExcel(csv, name, 'Payroll');
+    else downloadCSV(csv, name);
   }
 
-  function handleDownloadBankFile() {
+  function handleDownloadBankFile(fmt: 'csv' | 'xlsx' = 'csv') {
     if (!run) return;
     const csv = generateBankFile(lines, `${monthName(run.pay_period_month)} ${run.pay_period_year}`);
-    downloadCSV(csv, `FKF_Payroll_${run.pay_period_year}_${String(run.pay_period_month).padStart(2, '0')}_bank.csv`);
+    const name = `FKF_Payroll_${run.pay_period_year}_${String(run.pay_period_month).padStart(2, '0')}_bank.csv`;
+    if (fmt === 'xlsx') downloadCsvAsExcel(csv, name, 'Bank payments');
+    else downloadCSV(csv, name);
   }
 
   // ─── Derived state ───────────────────────────────────────────────────────────
@@ -503,17 +508,24 @@ export function PayrollRunDetail() {
 
             {/* Whole run as a spreadsheet — any status, drafts included */}
             {canAct && lines.length > 0 && (
-              <button className="btn btn-outline" onClick={handleDownloadRun}
-                title="Every employee's earnings and deductions, with totals (opens in Excel)">
-                ⬇ Download{isDraft ? ' draft' : ''}
+              <>
+              <button className="btn btn-outline" onClick={() => handleDownloadRun('xlsx')}
+                title="Every employee's earnings and deductions, with totals — Excel file, amounts to the cent">
+                ⬇ Download{isDraft ? ' draft' : ''} (Excel)
               </button>
+              <button className="btn btn-outline" onClick={() => handleDownloadRun('csv')} title="The same as CSV">CSV</button>
+              </>
             )}
 
             {/* Bank file download (approved / paid) */}
             {isApprovedOrPaid && (
-              <button className="btn btn-outline" onClick={handleDownloadBankFile}>
-                ⬇ Bank File
+              <>
+              <button className="btn btn-outline" onClick={() => handleDownloadBankFile('csv')}
+                title="For uploading to the bank. Upload it as it is — opening and re-saving it in Excel drops the cents">
+                ⬇ Bank File (CSV)
               </button>
+              <button className="btn btn-outline" onClick={() => handleDownloadBankFile('xlsx')} title="To view or check, with amounts to the cent">Excel</button>
+              </>
             )}
 
             {/* Back to draft, keeping everything (not yet approved) */}

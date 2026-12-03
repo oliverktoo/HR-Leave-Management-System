@@ -6,6 +6,7 @@ import { AdminSidebar } from '../admin/AdminSidebar';
 import { useAuth } from '../../hooks/useAuth';
 import { errorMessage } from '../../utils/errorMessage';
 import { downloadCSV } from '../../services/payrollService';
+import { downloadCsvAsExcel } from '../../services/excelExport';
 import { awayTypeLabel, PER_DIEM_STATUS } from '../../services/awayPlanService';
 import {
   getPerDiemRegister, perDiemRegisterCsv, openPerDiemRegister, openAwayPlanForm, markPerDiemPaid, type RegisterRow,
@@ -63,7 +64,9 @@ export function PerDiemRegister() {
           <span style={{ flex: 1 }} />
           <button className="btn btn-outline" disabled={!rows.length} onClick={() => openPerDiemRegister(shown, from, to, printedBy)}>🖨 Print register</button>
           <button className="btn btn-outline" disabled={!rows.length}
-            onClick={() => downloadCSV(perDiemRegisterCsv(shown), `per-diem-register_${from}_${to}.csv`)}>⬇ Download CSV</button>
+            onClick={() => downloadCsvAsExcel(perDiemRegisterCsv(shown), `per-diem-register_${from}_${to}.xlsx`, 'Per diem')}>⬇ Excel</button>
+          <button className="btn btn-outline" disabled={!rows.length}
+            onClick={() => downloadCSV(perDiemRegisterCsv(shown), `per-diem-register_${from}_${to}.csv`)}>CSV</button>
         </div>
 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(190px, 1fr))', gap: '0.6rem', marginBottom: '1rem' }}>
@@ -93,7 +96,7 @@ export function PerDiemRegister() {
                     <td><strong>{r.employee_name}</strong><div style={{ fontSize: '0.72rem', color: '#94a3b8' }}>{r.employee_no}{r.department ? ` · ${r.department}` : ''}</div></td>
                     <td>{r.per_diem_activity ?? awayTypeLabel(r.absence_type)}<div style={{ fontSize: '0.72rem', color: '#64748b' }}>{r.destination}{r.abroad ? ' 🌍' : ''}</div></td>
                     <td style={{ whiteSpace: 'nowrap', fontSize: '0.85rem' }}>{day(r.start_date)}{r.end_date !== r.start_date ? <><br />– {day(r.end_date)}</> : ''}</td>
-                    <td style={{ whiteSpace: 'nowrap' }}><strong>{kes(r.amount)}</strong><div style={{ fontSize: '0.72rem', color: '#94a3b8' }}>{r.per_diem_days} × {Number(r.per_diem_rate).toLocaleString('en-KE')}</div></td>
+                    <td style={{ whiteSpace: 'nowrap' }}><strong>{kes(r.amount)}</strong><div style={{ fontSize: '0.72rem', color: '#94a3b8' }}>{r.per_diem_days} × {Number(r.per_diem_rate).toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div></td>
                     <td style={{ fontSize: '0.8rem', color: PER_DIEM_STATUS[r.per_diem_status]?.color }}>{PER_DIEM_STATUS[r.per_diem_status]?.label || r.per_diem_status}</td>
                     <td style={{ fontSize: '0.8rem' }}>{r.finance_by_name ?? '—'}<div style={{ fontSize: '0.72rem', color: '#94a3b8' }}>set by {r.set_by_name ?? '—'}</div></td>
                     <td style={{ fontSize: '0.8rem', maxWidth: 260 }}>{r.payment}</td>
